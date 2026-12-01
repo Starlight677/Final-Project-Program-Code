@@ -2,30 +2,47 @@
 
 {% block content %}
 <div class="workspace-layout">
-    <div class="panel workspace-left">
+    <div class="panel workspace-left{% if not hasSimulations %} is-disabled{% endif %}">
         <h2>Saved Simulations:</h2>
         <ul class="choice-list">
-            {% for simulation in allSimulations %}
+            {% if hasSimulations %}
+                {% for simulation in allSimulations %}
+                    <li>
+                        <button class="choice-item{% if forloop.counter0 == saveIndex %} selected{% endif %}"
+                                onclick="window.location.href='/load/{{ forloop.counter0 }}/'">
+                            {{ simulation.name }}
+                        </button>
+                    </li>
+                {% endfor %}
+            {% else %}
                 <li>
-                    <button class="choice-item{% if forloop.counter0 == saveIndex %} selected{% endif %}"
-                            onclick="window.location.href='/load/{{ forloop.counter0 }}/'">
-                        {{ simulation.name }}
+                    <button type="button" class="choice-item" disabled aria-disabled="true">
+                        No simulations found
                     </button>
                 </li>
-            {% endfor %}
+            {% endif %}
         </ul>
     </div>
 
     <div class="simulation-image-box">
-        <img src="/sim-image/" alt="This image has failed to load." id="simImage">
+        {% if hasSimulations %}
+            <img src="/sim-image/" alt="This image has failed to load." id="simImage">
+        {% else %}
+            <div class="empty-preview-box" role="status" aria-live="polite">
+                No simulations found
+            </div>
+        {% endif %}
     </div>
 
-    <form class="panel workspace-right" action="" method="post" id="infoForm">
+    <form class="panel workspace-right{% if not hasSimulations %} is-disabled{% endif %}" action="" method="post" id="infoForm">
         <h2>Simulation Information:</h2>
+        {% if not hasSimulations %}
+            <p class="empty-state-message">No simulations found.</p>
+        {% endif %}
         {% csrf_token %}
         {{ infoForm }}
-        <p>Simulation Days Elapsed: {{ daysElapsed }}</p>
-        <input type="submit" value="Confirm Changes">
+        <p>Simulation Days Elapsed: {% if hasSimulations %}{{ daysElapsed }}{% else %}&mdash;{% endif %}</p>
+        <input type="submit" value="Confirm Changes"{% if not hasSimulations %} disabled aria-disabled="true"{% endif %}>
     </form>
 
     <div class="action-bar">
@@ -36,15 +53,22 @@
         </div>
 
         <div class="action-group">
-            <button class="nav-btn" onclick="window.location.href='/run/1/'">
-                Run Simulation
-            </button>
+            {% if hasSimulations %}
+                <button class="nav-btn" onclick="window.location.href='/run/1/'">
+                    Run Simulation
+                </button>
+            {% else %}
+                <button type="button" class="nav-btn" disabled aria-disabled="true">
+                    Run Simulation
+                </button>
+            {% endif %}
         </div>
     </div>
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
+{% if hasSimulations %}
 <script>
     bindAjaxForm("#infoForm", "/runForm/", function(data) {
         if (data.simulationName) {
@@ -52,4 +76,5 @@
         }
     });
 </script>
+{% endif %}
 {% endblock %}

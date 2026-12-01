@@ -21,11 +21,17 @@
                 <h3 class="choice-section-title">Template Options:</h3>
                 <ul class="choice-list">
                     <li>
-                        <button type="submit" name="showExperimentalTemplates"
-                                value="{% if showExperimentalTemplates %}0{% else %}1{% endif %}"
-                                class="choice-item">
-                            Experimental Templates: {% if showExperimentalTemplates %}Enabled{% else %}Disabled{% endif %}
-                        </button>
+                        {% if isAdmin %}
+                            <button type="submit" name="showExperimentalTemplates"
+                                    value="{% if showExperimentalTemplates %}0{% else %}1{% endif %}"
+                                    class="choice-item">
+                                Experimental Templates: {% if showExperimentalTemplates %}Enabled{% else %}Disabled{% endif %}
+                            </button>
+                        {% else %}
+                            <button type="button" class="choice-item" disabled aria-disabled="true">
+                                Experimental templates disabled for non-administrators
+                            </button>
+                        {% endif %}
                     </li>
                 </ul>
             </form>

@@ -53,11 +53,17 @@ def _formatFormErrors(form):
     return " | ".join(messages) or "Invalid form data"
 
 
+def _isAdminUser(user):
+    return bool(user and (user.is_staff or user.is_superuser))
+
+
 def _loadPreferencesIntoSession(request, user):
     profile, _ = UserProfile.objects.get_or_create(user=user)
     request.session["backgroundStyle"] = profile.backgroundStylePreference
     request.session["axisStyle"] = profile.axisStylePreference
-    request.session["showExperimentalTemplates"] = profile.showExperimentalTemplates
+    request.session["showExperimentalTemplates"] = (
+        bool(profile.showExperimentalTemplates) if _isAdminUser(user) else False
+    )
     return profile
 
 
@@ -68,6 +74,9 @@ def _getStylePreferences(request):
 
 
 def _getShowExperimentalTemplates(request):
+    if not _isAdminUser(request.user):
+        request.session["showExperimentalTemplates"] = False
+        return False
     if "showExperimentalTemplates" not in request.session:
         _loadPreferencesIntoSession(request, request.user)
     return bool(request.session["showExperimentalTemplates"])
@@ -250,14 +259,17 @@ def settingsPage(request):
             dirty = True
 
         if "showExperimentalTemplates" in request.POST:
-            rawVal = request.POST.get("showExperimentalTemplates", "").strip().lower()
-            if rawVal in ("1", "true", "0", "false"):
-                enabled = rawVal in ("1", "true")
-                if profile is None:
-                    profile, _ = UserProfile.objects.get_or_create(user=request.user)
-                profile.showExperimentalTemplates = enabled
-                request.session["showExperimentalTemplates"] = enabled
-                dirty = True
+            if _isAdminUser(request.user):
+                rawVal = request.POST.get("showExperimentalTemplates", "").strip().lower()
+                if rawVal in ("1", "true", "0", "false"):
+                    enabled = rawVal in ("1", "true")
+                    if profile is None:
+                        profile, _ = UserProfile.objects.get_or_create(user=request.user)
+                    profile.showExperimentalTemplates = enabled
+                    request.session["showExperimentalTemplates"] = enabled
+                    dirty = True
+            else:
+                request.session["showExperimentalTemplates"] = False
 
         if dirty:
             profile.save()
@@ -266,10 +278,12 @@ def settingsPage(request):
 
     bgStyle, _ = _getStylePreferences(request)
     styleIndex = bgColours.index(bgStyle) if bgStyle in bgColours else 0
+    isAdmin = _isAdminUser(request.user)
     return render(request, "SettingsPage.html", {
         "graphStyles": [label for label, _, _ in GRAPH_STYLES],
         "styleIndex": styleIndex,
         "showExperimentalTemplates": _getShowExperimentalTemplates(request),
+        "isAdmin": isAdmin,
     })
 
 
@@ -328,7 +342,28 @@ def createPage(request, templateIndex=0):
 @login_required(login_url="/login/")
 def loadingPage(request, saveIndex=0):
     allSimulations = list(StoredSimulation.objects.filter(user=request.user).order_by("pk"))
-    if not allSimulations or not (0 <= saveIndex < len(allSimulations)):
+    if not allSimulations:
+        if saveIndex != 0:
+            return redirect("/load/")
+        request.session.pop("selectedSimulationId", None)
+        cache.delete_many([
+            _engineCacheKey(request.user),
+            _historyCacheKey(request.user),
+            _imageCacheKey(request.user),
+        ])
+        infoForm = SimulationNameForm()
+        for field in infoForm.fields.values():
+            field.disabled = True
+        return render(request, "LoadSystemPage.html", {
+            "allSimulations": [],
+            "hasSimulations": False,
+            "saveIndex": None,
+            "name": "",
+            "infoForm": infoForm,
+            "daysElapsed": None,
+        })
+
+    if not (0 <= saveIndex < len(allSimulations)):
         return redirect("/")
 
     selectedSimulation = allSimulations[saveIndex]
@@ -343,6 +378,7 @@ def loadingPage(request, saveIndex=0):
 
     return render(request, "LoadSystemPage.html", {
         "allSimulations": allSimulations,
+        "hasSimulations": True,
         "saveIndex": saveIndex,
         "name": selectedSimulation.name,
         "infoForm": infoForm,
