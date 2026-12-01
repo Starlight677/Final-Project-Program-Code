@@ -38,11 +38,11 @@ class PlanetarySimulationEngine:
     @property
     def bodyPoints(self):
         """Expose the JSON-serializable trail and snapshot dict for persistence."""
-        return self._history.data
+        return self._history.toPersistedDict()
 
     @bodyPoints.setter
     def bodyPoints(self, value):
-        self._history = OrbitHistory(value, numBodies=len(self.listOfBodies))
+        self._history = OrbitHistory.fromData(value, numBodies=len(self.listOfBodies))
 
     def resetHistory(self):
         """Initialize a clean multi-resolution trail and snapshot history for current bodies."""

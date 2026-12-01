@@ -102,8 +102,8 @@ class OrbitTrailExtractor:
     def getTierRelativeArrays(bodyTier, refTier, totalLen, refIdx=-1, tierIdx=0, refSliceCache=None):
         """Slice tail-aligned samples from one tier and subtract cached reference coordinates."""
         bOff = len(bodyTier[0]) - totalLen
-        tx = np.asarray(bodyTier[0][bOff:], dtype=float)
-        ty = np.asarray(bodyTier[1][bOff:], dtype=float)
+        tx = np.asarray(bodyTier[0], dtype=np.float64)[bOff:]
+        ty = np.asarray(bodyTier[1], dtype=np.float64)[bOff:]
         if refTier is None:
             return tx, ty
 
@@ -112,8 +112,8 @@ class OrbitTrailExtractor:
         if refSliceCache is not None and cacheKey in refSliceCache:
             rx, ry = refSliceCache[cacheKey]
         else:
-            rx = np.asarray(refTier[0][rOff:], dtype=float)
-            ry = np.asarray(refTier[1][rOff:], dtype=float)
+            rx = np.asarray(refTier[0], dtype=np.float64)[rOff:]
+            ry = np.asarray(refTier[1], dtype=np.float64)[rOff:]
             if refSliceCache is not None:
                 refSliceCache[cacheKey] = (rx, ry)
         return tx - rx, ty - ry

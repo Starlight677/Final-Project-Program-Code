@@ -1,3 +1,5 @@
+import copy
+
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
@@ -81,6 +83,34 @@ def _imageCacheKey(user):
     return f"sim_image:{user.pk}"
 
 
+def _engineCacheKey(user):
+    return f"sim_engine:{user.pk}"
+
+
+def _historyCacheKey(user):
+    return f"sim_history:{user.pk}"
+
+
+def _cacheEngineState(user, engine, historyDirty=True):
+    shell = copy.copy(engine)
+    shell._history = None
+    cache.set(_engineCacheKey(user), shell, timeout=3600)
+    if historyDirty:
+        cache.set(_historyCacheKey(user), engine.history, timeout=3600)
+
+
+def _getCachedEngine(user):
+    engineKey = _engineCacheKey(user)
+    historyKey = _historyCacheKey(user)
+    cached = cache.get_many([engineKey, historyKey])
+    engine = cached.get(engineKey)
+    history = cached.get(historyKey)
+    if engine is not None and history is not None:
+        engine._history = history
+        return engine
+    return None
+
+
 def _renderAndCacheGraph(request, engine):
     bgStyle, axisStyle = _getStylePreferences(request)
     pngBytes = engine.renderGraphBytes(bgStyle, axisStyle)
@@ -89,7 +119,7 @@ def _renderAndCacheGraph(request, engine):
 
 
 def _getActiveEngine(request):
-    engine = request.session.get("simulationEngine")
+    engine = _getCachedEngine(request.user)
     if engine is not None:
         return engine
     simId = request.session.get("selectedSimulationId")
@@ -99,7 +129,7 @@ def _getActiveEngine(request):
             engine = _copySimulationFields(PlanetarySimulationEngine(), storedSim)
             engine.simulationName = storedSim.name
             engine.updateFocusPoint()
-            request.session["simulationEngine"] = engine
+            _cacheEngineState(request.user, engine, historyDirty=True)
             return engine
     return None
 
@@ -118,13 +148,29 @@ def _persistEngineToDb(request, engine):
     return storedSim
 
 
-def _saveSessionState(request, engine, saveToDb=False, drawGraph=True):
+def _persistEngineMetadataToDb(request, engine):
+    simId = request.session.get("selectedSimulationId")
+    if simId is not None:
+        storedSim = StoredSimulation.objects.filter(pk=simId, user=request.user).first()
+        if storedSim is not None:
+            storedSim.name = engine.simulationName or "Untitled Simulation"
+            storedSim.simulationSize = engine.simulationSize
+            storedSim.focusBody = engine.focusBody
+            storedSim.ticksPerPageUpdate = engine.ticksPerPageUpdate
+            storedSim.save(update_fields=["name", "simulationSize", "focusBody", "ticksPerPageUpdate"])
+            return storedSim
+    return _persistEngineToDb(request, engine)
+
+
+def _saveSessionState(request, engine, saveToDb=False, drawGraph=True, historyDirty=True, metadataOnlyDb=False):
     if drawGraph:
         _renderAndCacheGraph(request, engine)
-    request.session["simulationEngine"] = engine
-    request.session.modified = True
+    _cacheEngineState(request.user, engine, historyDirty=historyDirty)
     if saveToDb:
-        _persistEngineToDb(request, engine)
+        if metadataOnlyDb:
+            _persistEngineMetadataToDb(request, engine)
+        else:
+            _persistEngineToDb(request, engine)
 
 
 def _getBodyChoices(engine, noneLabel="None", excludeIndex=None):
@@ -270,7 +316,7 @@ def createPage(request, templateIndex=0):
 
     form = _buildSimulationForm(engine.simulationName, engine)
     request.session.pop("selectedSimulationId", None)
-    _saveSessionState(request, engine, saveToDb=False, drawGraph=True)
+    _saveSessionState(request, engine, saveToDb=False, drawGraph=True, historyDirty=True)
 
     return render(request, "NewSystemPage.html", {
         "templatesList": availableTemplates,
@@ -293,7 +339,7 @@ def loadingPage(request, saveIndex=0):
     engine.updateFocusPoint()
     infoForm = _buildSimulationForm(selectedSimulation.name, engine)
 
-    _saveSessionState(request, engine, saveToDb=False, drawGraph=True)
+    _saveSessionState(request, engine, saveToDb=False, drawGraph=True, historyDirty=True)
 
     return render(request, "LoadSystemPage.html", {
         "allSimulations": allSimulations,
@@ -344,7 +390,7 @@ def editSimulationPage(request, selectedBody=0):
         engine.focusBody = selectedBody
 
     detailsForm = BodyDetailsForm(initial=bodyDetails, body_choices=bodyChoices)
-    _saveSessionState(request, engine, saveToDb=False, drawGraph=True)
+    _saveSessionState(request, engine, saveToDb=False, drawGraph=True, historyDirty=False)
 
     return render(request, "editSystemPage.html", {
         **_getDisplayMetrics(engine),
@@ -365,7 +411,13 @@ def runSimulation(request, dontRunSimulation=0):
 
     isReverse = _stepSimulationEngine(engine, reverseSimulation=0, dontRunSimulation=dontRunSimulation)
     isNewSave = request.session.get("selectedSimulationId") is None
-    _saveSessionState(request, engine, saveToDb=isNewSave, drawGraph=True)
+    _saveSessionState(
+        request,
+        engine,
+        saveToDb=isNewSave,
+        drawGraph=True,
+        historyDirty=(dontRunSimulation == 0),
+    )
     infoForm = _buildSimulationForm(engine.simulationName, engine, includeFocusBody=True)
 
     return render(request, "RunSimulationPage.html", {
@@ -385,7 +437,7 @@ def updateSimulationImage(request, reverseSimulation=0):
         return JsonResponse({"error": "No active simulation"}, status=400)
 
     isReverse = _stepSimulationEngine(engine, reverseSimulation=reverseSimulation, dontRunSimulation=0)
-    _saveSessionState(request, engine, saveToDb=False, drawGraph=True)
+    _saveSessionState(request, engine, saveToDb=False, drawGraph=True, historyDirty=True)
 
     return JsonResponse({
         "daysElapsed": _getDisplayMetrics(engine)["daysElapsed"],
@@ -403,7 +455,7 @@ def saveSimulation(request):
     if engine is None:
         return JsonResponse({"error": "No active simulation"}, status=400)
 
-    _saveSessionState(request, engine, saveToDb=True, drawGraph=False)
+    _saveSessionState(request, engine, saveToDb=True, drawGraph=False, historyDirty=False)
     return JsonResponse({"saved": True})
 
 
@@ -416,7 +468,7 @@ def changeSimulationFocus(request):
 
     engine.focusBody += 1
     engine.updateFocusPoint()
-    _saveSessionState(request, engine, saveToDb=False, drawGraph=True)
+    _saveSessionState(request, engine, saveToDb=False, drawGraph=True, historyDirty=False)
 
     return JsonResponse({
         "focusBody": engine.focusBody,
@@ -449,7 +501,14 @@ def processRunForm(request, isCreating=0):
         engine.focusBody = int(focusedBodyVal)
         engine.updateFocusPoint()
 
-    _saveSessionState(request, engine, saveToDb=(isCreating == 0), drawGraph=True)
+    _saveSessionState(
+        request,
+        engine,
+        saveToDb=(isCreating == 0),
+        drawGraph=True,
+        historyDirty=False,
+        metadataOnlyDb=True,
+    )
     metrics = _getDisplayMetrics(engine)
 
     return JsonResponse({
@@ -508,7 +567,7 @@ def processEditForm(request, selectedBody):
         body[COLOUR] = [colour, colour]
 
     engine.updateFocusPoint()
-    _saveSessionState(request, engine, saveToDb=True, drawGraph=True)
+    _saveSessionState(request, engine, saveToDb=True, drawGraph=True, historyDirty=True)
     return JsonResponse({
         "bodyIndex": selectedBody,
         "numBodies": len(engine.listOfBodies),

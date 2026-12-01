@@ -1,5 +1,14 @@
 """Multi-resolution orbital trail storage and bounded 3D rollback snapshot management."""
 
+from array import array
+import base64
+import copy
+import logging
+import sys
+import zlib
+
+import numpy as np
+
 from .constants import (
     AU_METERS,
     MAX_ROLLBACK_SNAPSHOTS,
@@ -10,6 +19,26 @@ from .constants import (
     VEL,
 )
 
+logger = logging.getLogger(__name__)
+
+_V3_DTYPE = "<f8"
+_V3_ENCODING = "shuffle-zlib-b64"
+
+
+def _isNonNegInt(value):
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _validateSnapshots(snapshots):
+    if not isinstance(snapshots, list):
+        return False
+    for snap in snapshots:
+        if not isinstance(snap, dict):
+            return False
+        if "time" not in snap or "sampleCount" not in snap or not isinstance(snap.get("state"), list):
+            return False
+    return True
+
 
 def countTierAppends(startSample, endSample, stride):
     """Return exact count of indices k in [startSample, endSample) with k % stride == 0."""
@@ -18,11 +47,11 @@ def countTierAppends(startSample, endSample, stride):
     return ((endSample - 1) // stride) - ((startSample - 1) // stride)
 
 
-def makeEmptyBodyHistory(startSample=0):
+def makeEmptyBodyHistory(startSample=0, strides=TRAIL_TIER_STRIDES):
     """Create per-body multi-resolution 2D trail buffers aligned to global sample index."""
     return {
         "startSample": startSample,
-        "tiers": [[[], []] for _ in TRAIL_TIER_STRIDES],
+        "tiers": [[array("d"), array("d")] for _ in strides],
     }
 
 
@@ -32,7 +61,7 @@ def makeEmptyHistory(numBodies=0):
         "version": 2,
         "sampleCount": 0,
         "strides": list(TRAIL_TIER_STRIDES),
-        "bodies": [makeEmptyBodyHistory(0) for _ in range(numBodies)],
+        "bodies": [makeEmptyBodyHistory(0, TRAIL_TIER_STRIDES) for _ in range(numBodies)],
         "snapshots": [],
     }
 
@@ -41,7 +70,178 @@ class OrbitHistory:
     """Manages version-2 multi-resolution orbital trails and pre-step rollback snapshots."""
 
     def __init__(self, data=None, numBodies=0):
-        self.data = data if isinstance(data, dict) else makeEmptyHistory(numBodies)
+        self.data = self._normalizeData(data, numBodies)
+
+    @classmethod
+    def fromData(cls, data, numBodies=0):
+        """Construct an OrbitHistory from persisted v2/v3 data, resetting with a warning if invalid."""
+        return cls(data=data, numBodies=numBodies)
+
+    @staticmethod
+    def _decodeV2(data, numBodies):
+        sampleCount = data.get("sampleCount")
+        if not _isNonNegInt(sampleCount):
+            raise ValueError(f"invalid sampleCount {sampleCount!r}")
+
+        strides = data.get("strides")
+        if not isinstance(strides, (list, tuple)) or tuple(strides) != TRAIL_TIER_STRIDES:
+            raise ValueError(f"mismatched strides {strides!r}")
+
+        bodiesRaw = data.get("bodies")
+        if not isinstance(bodiesRaw, list) or len(bodiesRaw) != numBodies:
+            actual = len(bodiesRaw) if isinstance(bodiesRaw, list) else type(bodiesRaw).__name__
+            raise ValueError(f"body count mismatch: got {actual}, expected {numBodies}")
+
+        snapshots = data.get("snapshots", [])
+        if not _validateSnapshots(snapshots):
+            raise ValueError("invalid snapshots structure")
+
+        bodies = []
+        for bodyHist in bodiesRaw:
+            if not isinstance(bodyHist, dict):
+                raise ValueError("body history entry must be a dict")
+            startSample = bodyHist.get("startSample")
+            if not _isNonNegInt(startSample):
+                raise ValueError(f"invalid body startSample {startSample!r}")
+            tiersRaw = bodyHist.get("tiers")
+            if not isinstance(tiersRaw, (list, tuple)) or len(tiersRaw) != len(strides):
+                raise ValueError("invalid body tiers count")
+
+            tiers = []
+            for tier in tiersRaw:
+                if not isinstance(tier, (list, tuple)) or len(tier) != 2:
+                    raise ValueError("tier must be a 2-element (x, y) sequence")
+                xsRaw, ysRaw = tier
+                if isinstance(xsRaw, (str, bytes)) or isinstance(ysRaw, (str, bytes)):
+                    raise ValueError("tier coordinates cannot be string/bytes")
+                tx = array("d", xsRaw)
+                ty = array("d", ysRaw)
+                if len(tx) != len(ty):
+                    raise ValueError("mismatched tier x/y lengths")
+                tiers.append([tx, ty])
+
+            bodies.append({"startSample": startSample, "tiers": tiers})
+
+        return {
+            "version": 2,
+            "sampleCount": sampleCount,
+            "strides": list(strides),
+            "bodies": bodies,
+            "snapshots": copy.deepcopy(snapshots),
+        }
+
+    @staticmethod
+    def _decodeV3(data, numBodies):
+        sampleCount = data.get("sampleCount")
+        if not _isNonNegInt(sampleCount):
+            raise ValueError(f"invalid sampleCount {sampleCount!r}")
+
+        strides = data.get("strides")
+        if not isinstance(strides, (list, tuple)) or tuple(strides) != TRAIL_TIER_STRIDES:
+            raise ValueError(f"mismatched strides {strides!r}")
+
+        if data.get("dtype") != _V3_DTYPE:
+            raise ValueError(f"unsupported v3 dtype {data.get('dtype')!r}")
+        if data.get("encoding") != _V3_ENCODING:
+            raise ValueError(f"unsupported v3 encoding {data.get('encoding')!r}")
+
+        bodiesMeta = data.get("bodies")
+        if not isinstance(bodiesMeta, list) or len(bodiesMeta) != numBodies:
+            actual = len(bodiesMeta) if isinstance(bodiesMeta, list) else type(bodiesMeta).__name__
+            raise ValueError(f"body count mismatch: got {actual}, expected {numBodies}")
+
+        blob = data.get("blob")
+        if not isinstance(blob, str):
+            raise ValueError("v3 blob must be an ASCII string")
+
+        snapshots = data.get("snapshots", [])
+        if not _validateSnapshots(snapshots):
+            raise ValueError("invalid snapshots structure")
+
+        totalFloats = 0
+        for entry in bodiesMeta:
+            if not isinstance(entry, dict):
+                raise ValueError("v3 body metadata entry must be a dict")
+            if not _isNonNegInt(entry.get("startSample")):
+                raise ValueError(f"invalid body startSample {entry.get('startSample')!r}")
+            tierLens = entry.get("tierLens")
+            if (
+                not isinstance(tierLens, (list, tuple))
+                or len(tierLens) != len(strides)
+                or not all(_isNonNegInt(tl) for tl in tierLens)
+            ):
+                raise ValueError("invalid v3 tierLens")
+            totalFloats += 2 * sum(tierLens)
+
+        if totalFloats == 0:
+            if blob != "":
+                raise ValueError("expected empty blob when all tiers are empty")
+            bodies = [makeEmptyBodyHistory(entry["startSample"], strides) for entry in bodiesMeta]
+            return {
+                "version": 2,
+                "sampleCount": sampleCount,
+                "strides": list(strides),
+                "bodies": bodies,
+                "snapshots": copy.deepcopy(snapshots),
+            }
+
+        try:
+            raw = zlib.decompress(base64.b64decode(blob.encode("ascii"), validate=True))
+        except (ValueError, zlib.error) as exc:
+            raise ValueError(f"corrupt v3 trail blob: {exc}") from exc
+
+        if len(raw) != totalFloats * 8:
+            raise ValueError(f"v3 blob byte length mismatch: got {len(raw)}, expected {totalFloats * 8}")
+
+        flat = np.frombuffer(raw, dtype=np.uint8).reshape(8, totalFloats).T.copy().view(_V3_DTYPE).ravel()
+        if sys.byteorder != "little":
+            flat = flat.astype(np.float64)
+
+        offset = 0
+        bodies = []
+        for entry in bodiesMeta:
+            tiers = []
+            for length in entry["tierLens"]:
+                tx = array("d")
+                ty = array("d")
+                if length > 0:
+                    tx.frombytes(flat[offset : offset + length].tobytes())
+                    offset += length
+                    ty.frombytes(flat[offset : offset + length].tobytes())
+                    offset += length
+                tiers.append([tx, ty])
+            bodies.append({"startSample": entry["startSample"], "tiers": tiers})
+
+        return {
+            "version": 2,
+            "sampleCount": sampleCount,
+            "strides": list(strides),
+            "bodies": bodies,
+            "snapshots": copy.deepcopy(snapshots),
+        }
+
+    @classmethod
+    def _normalizeData(cls, data, numBodies):
+        if data is None or data == []:
+            return makeEmptyHistory(numBodies)
+        if not isinstance(data, dict):
+            logger.warning(
+                "Resetting invalid OrbitHistory data (expected dict, got %s); expected %d bodies.",
+                type(data).__name__,
+                numBodies,
+            )
+            return makeEmptyHistory(numBodies)
+
+        try:
+            version = data.get("version")
+            if version == 3:
+                return cls._decodeV3(data, numBodies)
+            if version == 2:
+                return cls._decodeV2(data, numBodies)
+            raise ValueError(f"unsupported version {version!r}")
+        except (ValueError, TypeError, KeyError) as exc:
+            logger.warning("Resetting invalid OrbitHistory data (%s); expected %d bodies.", exc, numBodies)
+            return makeEmptyHistory(numBodies)
 
     @property
     def sampleCount(self):
@@ -59,13 +259,45 @@ class OrbitHistory:
     def snapshots(self):
         return self.data["snapshots"]
 
+    def toPersistedDict(self):
+        """Serialize multi-resolution trails into a compact JSON-safe v3 binary-blob dict."""
+        chunks = []
+        bodiesMeta = []
+        for bodyHist in self.data["bodies"]:
+            tierLens = []
+            for tx, ty in bodyHist["tiers"]:
+                length = len(tx)
+                tierLens.append(length)
+                if length > 0:
+                    chunks.append(np.asarray(tx, dtype=_V3_DTYPE))
+                    chunks.append(np.asarray(ty, dtype=_V3_DTYPE))
+            bodiesMeta.append({"startSample": bodyHist["startSample"], "tierLens": tierLens})
+
+        if not chunks:
+            blob = ""
+        else:
+            flat = np.concatenate(chunks)
+            shuffled = flat.view(np.uint8).reshape(-1, 8).T.tobytes()
+            blob = base64.b64encode(zlib.compress(shuffled, 1)).decode("ascii")
+
+        return {
+            "version": 3,
+            "sampleCount": self.data["sampleCount"],
+            "strides": list(self.data["strides"]),
+            "dtype": _V3_DTYPE,
+            "encoding": _V3_ENCODING,
+            "bodies": bodiesMeta,
+            "blob": blob,
+            "snapshots": copy.deepcopy(self.data["snapshots"]),
+        }
+
     def reset(self, numBodies=0):
         """Initialize a clean multi-resolution trail and snapshot history for numBodies."""
         self.data = makeEmptyHistory(numBodies)
 
     def addBody(self):
         """Append a synchronized history entry at the current sampleCount and clear snapshots."""
-        self.data["bodies"].append(makeEmptyBodyHistory(self.data["sampleCount"]))
+        self.data["bodies"].append(makeEmptyBodyHistory(self.data["sampleCount"], strides=self.data["strides"]))
         self.data["snapshots"].clear()
 
     def removeBody(self, bodyIndex):
@@ -155,8 +387,8 @@ class OrbitHistory:
             for bodyHist in bodyHistories:
                 tier = bodyHist["tiers"][tierIdx]
                 if toDrop >= len(tier[0]):
-                    tier[0].clear()
-                    tier[1].clear()
+                    del tier[0][:]
+                    del tier[1][:]
                 else:
                     del tier[0][-toDrop:]
                     del tier[1][-toDrop:]

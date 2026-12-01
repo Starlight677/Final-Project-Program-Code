@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 import io
+import logging
 
 import matplotlib
 matplotlib.use("agg")  # Headless backend for Django worker threads
@@ -17,6 +18,8 @@ import numpy as np
 
 from .constants import AU_METERS, COLOUR, POS
 from .trails import OrbitTrailExtractor
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,6 +168,12 @@ class OrbitRenderer:
             try:
                 plotX, plotY, lineColour, markerPos, markerColour = self._extractBodyPlotData(ctx, bodyIndex)
             except IndexError:
+                logger.warning(
+                    "Skipping body %d during render due to mismatched history (%d bodies, %d history entries).",
+                    bodyIndex,
+                    len(bodies),
+                    len(history.bodies),
+                )
                 continue
 
             if plotX is not None and plotX.size >= 2:

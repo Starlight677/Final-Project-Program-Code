@@ -4,19 +4,14 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="d071fc40-22ed-46e2-977b-dded7baf679a" name="Changes" comment="Refactored the planetarySimulationEngine class into multiple smaller classes.">
+    <list default="true" id="d071fc40-22ed-46e2-977b-dded7baf679a" name="Changes" comment="Implemented bug and efficiency fixes on the simulation classes.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/planetarySimulationEngine.py" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/__init__.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/collisions.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/collisions.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/constants.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/constants.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/engine.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/engine.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/history.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/history.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/physics.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/physics.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/renderer.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/renderer.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/templates.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/templates.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/trails.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/trails.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/tests.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/tests.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/views.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/views.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -53,23 +48,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.1197251245404996" />
-      <entry key="MS500" value="2.289998605924616" />
-      <entry key="S2" value="5.347744334400344" />
-      <entry key="S5" value="8.32814449662714" />
-      <entry key="S10" value="10.612061138281145" />
-      <entry key="S30" value="14.918656043209891" />
-      <entry key="S60" value="17.33307010141155" />
-      <entry key="M2" value="18.96993546142533" />
-      <entry key="M5" value="20.13455655941536" />
-      <entry key="M10" value="20.664041347075315" />
-      <entry key="M15" value="21.765014531152946" />
-      <entry key="M30" value="32.7684762673135" />
-      <entry key="H1" value="72.17665588104025" />
-      <entry key="H2" value="150.48936809191034" />
-      <entry key="H4" value="243.32159207060107" />
-      <entry key="D1" value="385.27542530292556" />
-      <entry key="W1" value="419.0321222198017" />
+      <entry key="MS100" value="1.1862505817106126" />
+      <entry key="MS500" value="2.1630232254886916" />
+      <entry key="S2" value="4.972481002717665" />
+      <entry key="S5" value="9.214946840125101" />
+      <entry key="S10" value="12.702699145471755" />
+      <entry key="S30" value="16.45088106327588" />
+      <entry key="S60" value="17.657108625235693" />
+      <entry key="M2" value="18.31038957464956" />
+      <entry key="M5" value="18.71969484772393" />
+      <entry key="M10" value="18.890177285556874" />
+      <entry key="M15" value="19.1918101719406" />
+      <entry key="M30" value="22.708752928558344" />
+      <entry key="H1" value="43.41216311262418" />
+      <entry key="H2" value="106.55114226457508" />
+      <entry key="H4" value="204.59834932691814" />
+      <entry key="D1" value="387.2742555211935" />
+      <entry key="W1" value="435.339237957424" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -91,23 +86,23 @@
       <entry key="W1" value="0.0" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="1.0898939645254604" />
-      <entry key="MS500" value="2.2780130204186793" />
-      <entry key="S2" value="5.339945629312052" />
-      <entry key="S5" value="8.321778640744771" />
-      <entry key="S10" value="10.597485462412676" />
-      <entry key="S30" value="14.891038919054804" />
-      <entry key="S60" value="17.31100819136311" />
-      <entry key="M2" value="18.95595981889792" />
-      <entry key="M5" value="20.128109836490783" />
-      <entry key="M10" value="20.6606582447214" />
-      <entry key="M15" value="21.76270791286127" />
-      <entry key="M30" value="32.76722151762535" />
-      <entry key="H1" value="72.1758646832169" />
-      <entry key="H2" value="150.48879646376633" />
-      <entry key="H4" value="243.3211963170283" />
-      <entry key="D1" value="385.2753304779439" />
-      <entry key="W1" value="419.032107680146" />
+      <entry key="MS100" value="1.1590630480157116" />
+      <entry key="MS500" value="2.1477035620619196" />
+      <entry key="S2" value="4.9639885406373825" />
+      <entry key="S5" value="9.20911831788405" />
+      <entry key="S10" value="12.698750792191243" />
+      <entry key="S30" value="16.449182770005603" />
+      <entry key="S60" value="17.656196892557624" />
+      <entry key="M2" value="18.30991666161831" />
+      <entry key="M5" value="18.71950138269894" />
+      <entry key="M10" value="18.89007473496982" />
+      <entry key="M15" value="19.191714733951223" />
+      <entry key="M30" value="22.70857646043533" />
+      <entry key="H1" value="43.4118789034017" />
+      <entry key="H2" value="106.55080148222969" />
+      <entry key="H4" value="204.5980433582615" />
+      <entry key="D1" value="387.27416419846173" />
+      <entry key="W1" value="435.339223413786" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -200,15 +195,7 @@
       <workItem from="1795527874169" duration="3591000" />
       <workItem from="1795532497904" duration="4003000" />
       <workItem from="1795701221560" duration="9385000" />
-      <workItem from="1796114942943" duration="10708000" />
-    </task>
-    <task id="LOCAL-00027" summary="Added login system, and users can only access simulations they created.">
-      <option name="closed" value="true" />
-      <created>1784804014780</created>
-      <option name="number" value="00027" />
-      <option name="presentableId" value="LOCAL-00027" />
-      <option name="project" value="LOCAL" />
-      <updated>1784804014780</updated>
+      <workItem from="1796114942943" duration="11838000" />
     </task>
     <task id="LOCAL-00028" summary="Added functional login and register system.">
       <option name="closed" value="true" />
@@ -594,7 +581,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796132297939</updated>
     </task>
-    <option name="localTasksCounter" value="76" />
+    <task id="LOCAL-00076" summary="Implemented bug and efficiency fixes on the simulation classes.">
+      <option name="closed" value="true" />
+      <created>1796137917530</created>
+      <option name="number" value="00076" />
+      <option name="presentableId" value="LOCAL-00076" />
+      <option name="project" value="LOCAL" />
+      <updated>1796137917530</updated>
+    </task>
+    <option name="localTasksCounter" value="77" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -612,7 +607,6 @@
     </option>
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="Corrected directory pointing to static project." />
     <MESSAGE value="Added Railway to the project's trusted domains." />
     <MESSAGE value="Attempting to expand trusted domains." />
     <MESSAGE value="Added colour settings into the Registration page." />
@@ -637,6 +631,7 @@
     <MESSAGE value="Set the secret key to be randomly generated and DEBUG to off." />
     <MESSAGE value="Reworked the web pages to scale with the users screen." />
     <MESSAGE value="Refactored the planetarySimulationEngine class into multiple smaller classes." />
-    <option name="LAST_COMMIT_MESSAGE" value="Refactored the planetarySimulationEngine class into multiple smaller classes." />
+    <MESSAGE value="Implemented bug and efficiency fixes on the simulation classes." />
+    <option name="LAST_COMMIT_MESSAGE" value="Implemented bug and efficiency fixes on the simulation classes." />
   </component>
 </project>

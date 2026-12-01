@@ -1,6 +1,8 @@
 import copy
+import json
 import math
 import pickle
+from array import array
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -8,6 +10,7 @@ from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.test import TestCase
 
+from PlanetaryOrbitSimulator import views as sim_views
 from PlanetaryOrbitSimulator.models import StoredSimulation, UserProfile
 from PlanetaryOrbitSimulator.simulation import (
     AU_METERS,
@@ -171,10 +174,10 @@ class PhysicsEngineTests(TestCase):
         earth_y = engine.listOfBodies[3][POS][1] / AU_METERS
         px, py = OrbitTrailExtractor().extractTrail(
             engine.history,
-            engine.bodyPoints["bodies"][6],
+            engine.history.bodies[6],
             engine.listOfBodies[6][POS][0] / AU_METERS,
             engine.listOfBodies[6][POS][1] / AU_METERS,
-            refHist=engine.bodyPoints["bodies"][3],
+            refHist=engine.history.bodies[3],
             refCurrentX=earth_x,
             refCurrentY=earth_y,
             refIdx=3,
@@ -187,7 +190,7 @@ class PhysicsEngineTests(TestCase):
         engine.loadTemplates(4)
         for _ in range(TRAIL_TIER_CAPACITY + TRAIL_TIER_TRIM_MARGIN + 200):
             engine.updateStoredPath()
-        tiers = engine.bodyPoints["bodies"][0]["tiers"]
+        tiers = engine.history.bodies[0]["tiers"]
         self.assertEqual(len(tiers), len(TRAIL_TIER_STRIDES))
         for xs, ys in tiers:
             self.assertLessEqual(len(xs), TRAIL_TIER_CAPACITY + TRAIL_TIER_TRIM_MARGIN)
@@ -206,13 +209,13 @@ class PhysicsEngineTests(TestCase):
         engine.runSimulation(3)
         self.assertEqual(engine.simulationTime, 3)
         self.assertAlmostEqual(engine.listOfBodies[0][POS][2], 3e9 + 4500.0)
-        self.assertEqual(engine.bodyPoints["sampleCount"], 1)
+        self.assertEqual(engine.history.sampleCount, 1)
 
         # One rollback restores exact pre-step 3D state and rewinds all tiers in one call
         engine.rollbackSimulation()
         self.assertEqual(engine.simulationTime, 0)
-        self.assertEqual(engine.bodyPoints["sampleCount"], 0)
-        self.assertEqual(len(engine.bodyPoints["bodies"][0]["tiers"][0][0]), 0)
+        self.assertEqual(engine.history.sampleCount, 0)
+        self.assertEqual(len(engine.history.bodies[0]["tiers"][0][0]), 0)
         self.assertAlmostEqual(engine.listOfBodies[0][POS][0], 1e10)
         self.assertAlmostEqual(engine.listOfBodies[0][POS][1], 2e10)
         self.assertAlmostEqual(engine.listOfBodies[0][POS][2], 3e9)
@@ -247,10 +250,10 @@ class PhysicsEngineTests(TestCase):
 
             inner_px, inner_py = extractor.extractTrail(
                 synth.history,
-                synth.bodyPoints["bodies"][1],
+                synth.history.bodies[1],
                 synth.listOfBodies[1][POS][0] / AU_METERS,
                 synth.listOfBodies[1][POS][1] / AU_METERS,
-                refHist=synth.bodyPoints["bodies"][0],
+                refHist=synth.history.bodies[0],
                 refCurrentX=synth.listOfBodies[0][POS][0] / AU_METERS,
                 refCurrentY=synth.listOfBodies[0][POS][1] / AU_METERS,
                 refIdx=0,
@@ -260,10 +263,10 @@ class PhysicsEngineTests(TestCase):
 
             outer_px, outer_py = extractor.extractTrail(
                 synth.history,
-                synth.bodyPoints["bodies"][2],
+                synth.history.bodies[2],
                 synth.listOfBodies[2][POS][0] / AU_METERS,
                 synth.listOfBodies[2][POS][1] / AU_METERS,
-                refHist=synth.bodyPoints["bodies"][0],
+                refHist=synth.history.bodies[0],
                 refCurrentX=synth.listOfBodies[0][POS][0] / AU_METERS,
                 refCurrentY=synth.listOfBodies[0][POS][1] / AU_METERS,
                 refIdx=0,
@@ -274,7 +277,7 @@ class PhysicsEngineTests(TestCase):
         for prev, nxt in zip(outer_sweeps, outer_sweeps[1:]):
             self.assertGreaterEqual(nxt, prev - 0.5)
         self.assertGreater(outer_sweeps[-1], 359.0)
-        for body_hist in synth.bodyPoints["bodies"]:
+        for body_hist in synth.history.bodies:
             for xs, _ in body_hist["tiers"]:
                 self.assertLessEqual(len(xs), TRAIL_TIER_CAPACITY + TRAIL_TIER_TRIM_MARGIN)
 
@@ -291,10 +294,10 @@ class PhysicsEngineTests(TestCase):
             rcy = halo.listOfBodies[ref][POS][1] / AU_METERS if ref != -1 else 0.0
             px, py = extractor.extractTrail(
                 halo.history,
-                halo.bodyPoints["bodies"][idx],
+                halo.history.bodies[idx],
                 b[POS][0] / AU_METERS,
                 b[POS][1] / AU_METERS,
-                refHist=halo.bodyPoints["bodies"][ref] if ref != -1 else None,
+                refHist=halo.history.bodies[ref] if ref != -1 else None,
                 refCurrentX=rcx,
                 refCurrentY=rcy,
                 refIdx=ref,
@@ -321,24 +324,24 @@ class PhysicsEngineTests(TestCase):
             engine.runSimulation(step * 20)
 
         self.assertEqual(engine.simulationTime, 60)
-        self.assertEqual(engine.bodyPoints["sampleCount"], 60)
+        self.assertEqual(engine.history.sampleCount, 60)
         for tier_idx, stride in enumerate(TRAIL_TIER_STRIDES):
             self.assertEqual(
-                len(engine.bodyPoints["bodies"][0]["tiers"][tier_idx][0]),
+                len(engine.history.bodies[0]["tiers"][tier_idx][0]),
                 countTierAppends(0, 60, stride),
             )
 
         for expected_t in (40, 20):
             engine.rollbackSimulation()
             self.assertEqual(engine.simulationTime, expected_t)
-            self.assertEqual(engine.bodyPoints["sampleCount"], expected_t)
+            self.assertEqual(engine.history.sampleCount, expected_t)
             dt = engine.secondsPerSimulationTick * expected_t
             self.assertAlmostEqual(engine.listOfBodies[0][POS][0], 100.0 * dt)
             self.assertAlmostEqual(engine.listOfBodies[0][POS][1], -200.0 * dt)
             self.assertAlmostEqual(engine.listOfBodies[0][POS][2], 50.0 * dt)
             for tier_idx, stride in enumerate(TRAIL_TIER_STRIDES):
                 self.assertEqual(
-                    len(engine.bodyPoints["bodies"][0]["tiers"][tier_idx][0]),
+                    len(engine.history.bodies[0]["tiers"][tier_idx][0]),
                     countTierAppends(0, expected_t, stride),
                 )
 
@@ -368,10 +371,10 @@ class PhysicsEngineTests(TestCase):
         earth_y = engine.listOfBodies[3][POS][1] / AU_METERS
         px, py = OrbitTrailExtractor().extractTrail(
             engine.history,
-            engine.bodyPoints["bodies"][6],
+            engine.history.bodies[6],
             engine.listOfBodies[6][POS][0] / AU_METERS,
             engine.listOfBodies[6][POS][1] / AU_METERS,
-            refHist=engine.bodyPoints["bodies"][3],
+            refHist=engine.history.bodies[3],
             refCurrentX=earth_x,
             refCurrentY=earth_y,
             refIdx=3,
@@ -468,7 +471,8 @@ class ViewAndSecurityTests(TestCase):
 
         preserve_name = self.client.post("/editForm/0/", {"bodyName": "", "bodyMass": 2e30})
         self.assertEqual(preserve_name.status_code, 200)
-        engine = self.client.session["simulationEngine"]
+        self.assertNotIn("simulationEngine", self.client.session)
+        engine = sim_views._getCachedEngine(self.user)
         self.assertEqual(engine.listOfBodies[0][NAME], "The Sun")
         self.assertEqual(engine.listOfBodies[0][2], 2e30)
 
@@ -501,12 +505,11 @@ class ViewAndSecurityTests(TestCase):
         self.assertNotEqual(sim.focusBody, -1)
         saved_focus = sim.focusBody
 
-        # Clear session engine and reload from DB
-        session = self.client.session
-        session.pop("simulationEngine", None)
-        session.save()
+        # Clear cached engine and reload from DB
+        cache.delete(sim_views._engineCacheKey(self.user))
+        cache.delete(sim_views._historyCacheKey(self.user))
         self.client.get("/load/0/")
-        reloaded = self.client.session["simulationEngine"]
+        reloaded = sim_views._getCachedEngine(self.user)
         self.assertEqual(reloaded.focusBody, saved_focus)
 
     def test_sim_image_endpoint_and_headers(self):
@@ -553,9 +556,9 @@ class ViewAndSecurityTests(TestCase):
         payload = resp.json()
         self.assertEqual(payload["numBodies"], 7)
         self.assertEqual(payload["focusBodyName"], "Comet X")
-        engine = self.client.session["simulationEngine"]
-        self.assertEqual(len(engine.bodyPoints["bodies"]), 7)
-        self.assertEqual(len(engine.bodyPoints["bodies"][6]["tiers"]), len(TRAIL_TIER_STRIDES))
+        engine = sim_views._getCachedEngine(self.user)
+        self.assertEqual(len(engine.history.bodies), 7)
+        self.assertEqual(len(engine.history.bodies[6]["tiers"]), len(TRAIL_TIER_STRIDES))
 
     def test_get_available_templates_filtering(self):
         standard = getAvailableTemplates(includeExperimental=False)
@@ -607,7 +610,7 @@ class ViewAndSecurityTests(TestCase):
 
         halo_resp = self.client.get("/create/5/")
         self.assertEqual(halo_resp.status_code, 200)
-        self.assertEqual(len(self.client.session["simulationEngine"].listOfBodies), 32)
+        self.assertEqual(len(sim_views._getCachedEngine(self.user).listOfBodies), 32)
 
         # Updating style or sending invalid value preserves showExperimentalTemplates
         self.client.post("/settings/", {"styleIndex": 1})
@@ -854,8 +857,8 @@ class PlanFixesRegressionTests(TestCase):
         self.assertEqual(engine.focusBody, 0)
         self.assertEqual(engine.focusBodyName, "Big")
         self.assertEqual(engine.listOfBodies[1][REF], 0)
-        self.assertEqual(engine.bodyPoints["bodies"][0]["tiers"][0][0][0], 1.0)
-        self.assertEqual(engine.bodyPoints["bodies"][0]["tiers"][0][1][0], 3.0)
+        self.assertEqual(engine.history.bodies[0]["tiers"][0][0][0], 1.0)
+        self.assertEqual(engine.history.bodies[0]["tiers"][0][1][0], 3.0)
 
     def test_merge_focus_shifts_intermediate_and_follows_absorbed_body(self):
         # Unrelated focused body between removed index 0 and dominant index 2 shifts down
@@ -961,3 +964,157 @@ class PlanFixesRegressionTests(TestCase):
         self.assertEqual(engine.focusBody, -1)
         self.assertEqual(engine.focusBodyName, "None")
         self.assertEqual(engine.focusPoint, [0, 0])
+
+    def test_v3_persistence_roundtrip_is_exact_and_compact(self):
+        empty = PlanetarySimulationEngine()
+        empty.loadTemplates(4)
+        empty_persisted = empty.bodyPoints
+        self.assertEqual(empty_persisted["version"], 3)
+        self.assertEqual(empty_persisted["blob"], "")
+
+        halo = PlanetarySimulationEngine()
+        halo.loadTemplates(5)
+        for _ in range(10):
+            halo.runSimulation(halo.simulationTime + halo.ticksPerPageUpdate)
+
+        persisted = halo.bodyPoints
+        self.assertEqual(persisted["version"], 3)
+        v3_json = json.dumps(persisted)
+        v2_like = {
+            "version": 2,
+            "sampleCount": halo.history.sampleCount,
+            "strides": list(halo.history.strides),
+            "bodies": [
+                {"startSample": b["startSample"], "tiers": [[list(t[0]), list(t[1])] for t in b["tiers"]]}
+                for b in halo.history.bodies
+            ],
+            "snapshots": halo.history.snapshots,
+        }
+        v2_json = json.dumps(v2_like)
+        self.assertLess(len(v3_json), 0.55 * len(v2_json))
+
+        clone = PlanetarySimulationEngine()
+        clone.listOfBodies = copy.deepcopy(halo.listOfBodies)
+        clone.bodyPoints = json.loads(v3_json)
+        self.assertEqual(clone.history.sampleCount, halo.history.sampleCount)
+        self.assertEqual(clone.history.snapshots, halo.history.snapshots)
+        for orig_b, dec_b in zip(halo.history.bodies, clone.history.bodies):
+            self.assertEqual(dec_b["startSample"], orig_b["startSample"])
+            for (ox, oy), (dx, dy) in zip(orig_b["tiers"], dec_b["tiers"]):
+                self.assertIsInstance(dx, array)
+                self.assertEqual(list(dx), list(ox))
+                self.assertEqual(list(dy), list(oy))
+
+    def test_session_decoupled_split_cache_and_metadata_only_db_save(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        user = User.objects.create_user(username="e1_cache_user", password="Str0ngPass!2026")
+        self.client.force_login(user)
+
+        self.client.get("/create/0/")
+        self.assertNotIn("simulationEngine", self.client.session)
+        self.client.get("/run/1/")
+        self.assertEqual(StoredSimulation.objects.count(), 1)
+        sim = StoredSimulation.objects.first()
+
+        # Advance one update so bodyPoints has trail data, then save
+        self.client.post("/update/0/")
+        self.client.post("/save/")
+        sim.refresh_from_db()
+        original_body_points = sim.bodyPoints
+
+        # Put a marker on cached history; metadata-only ops must not overwrite sim_history
+        history_key = sim_views._historyCacheKey(user)
+        sentinel_hist = cache.get(history_key)
+        sentinel_hist._marker = "untouched"
+        cache.set(history_key, sentinel_hist, timeout=3600)
+
+        focus_resp = self.client.post("/focus/")
+        self.assertEqual(focus_resp.status_code, 200)
+        self.assertEqual(getattr(cache.get(history_key), "_marker", None), "untouched")
+
+        run_form_resp = self.client.post(
+            "/runForm/",
+            {"simulationName": "Renamed Sim", "simulationSize": 4.5, "simulationTimePerUpdate": 5},
+        )
+        self.assertEqual(run_form_resp.status_code, 200)
+        self.assertEqual(getattr(cache.get(history_key), "_marker", None), "untouched")
+        self.assertNotIn("simulationEngine", self.client.session)
+
+        # DB metadata updated without rewriting bodyPoints
+        sim.refresh_from_db()
+        self.assertEqual(sim.name, "Renamed Sim")
+        self.assertEqual(sim.simulationSize, 4.5)
+        self.assertEqual(sim.bodyPoints, original_body_points)
+
+    def test_history_validation_legacy_v2_and_malformed_inputs(self):
+        # Legacy v2 plain-list dict loads cleanly into array('d') buffers
+        v2_data = {
+            "version": 2,
+            "sampleCount": 1,
+            "strides": list(TRAIL_TIER_STRIDES),
+            "bodies": [{"startSample": 0, "tiers": [[[1.25], [2.5]]] + [[[], []] for _ in TRAIL_TIER_STRIDES[1:]]}],
+            "snapshots": [],
+        }
+        hist_v2 = OrbitHistory.fromData(v2_data, numBodies=1)
+        self.assertEqual(hist_v2.sampleCount, 1)
+        self.assertIsInstance(hist_v2.bodies[0]["tiers"][0][0], array)
+        self.assertEqual(list(hist_v2.bodies[0]["tiers"][0][0]), [1.25])
+
+        # Expected defaults reset silently without warnings
+        with self.assertNoLogs("PlanetaryOrbitSimulator.simulation.history", level="WARNING"):
+            self.assertEqual(len(OrbitHistory.fromData(None, numBodies=2).bodies), 2)
+            self.assertEqual(len(OrbitHistory.fromData([], numBodies=2).bodies), 2)
+
+        # Malformed payloads reset cleanly and log warnings
+        bad_payloads = [
+            "not-a-dict",
+            {"version": 99, "sampleCount": 0, "strides": list(TRAIL_TIER_STRIDES), "bodies": []},
+            {"version": 2, "sampleCount": 0, "strides": None, "bodies": []},
+            {"version": 2, "sampleCount": 0, "strides": 123, "bodies": []},
+            {"version": 2, "sampleCount": 0, "strides": [1, 2], "bodies": []},
+            {"version": 2, "sampleCount": 0, "strides": list(TRAIL_TIER_STRIDES), "bodies": []},  # count != 2
+            {
+                "version": 3,
+                "sampleCount": 1,
+                "strides": list(TRAIL_TIER_STRIDES),
+                "dtype": "<f8",
+                "encoding": "shuffle-zlib-b64",
+                "bodies": [{"startSample": 0, "tierLens": [1] * len(TRAIL_TIER_STRIDES)}] * 2,
+                "blob": "!!!corrupt!!!",
+                "snapshots": [],
+            },
+            {
+                "version": 3,
+                "sampleCount": 1,
+                "strides": list(TRAIL_TIER_STRIDES),
+                "dtype": "<f8",
+                "encoding": "shuffle-zlib-b64",
+                "bodies": [{"startSample": 0, "tierLens": [5] + [0] * (len(TRAIL_TIER_STRIDES) - 1)}] * 2,
+                "blob": "",  # truncated / missing bytes
+                "snapshots": [],
+            },
+        ]
+        for bad in bad_payloads:
+            with self.assertLogs("PlanetaryOrbitSimulator.simulation.history", level="WARNING"):
+                recovered = OrbitHistory.fromData(bad, numBodies=2)
+            self.assertEqual(recovered.sampleCount, 0)
+            self.assertEqual(len(recovered.bodies), 2)
+
+        # addBody uses self.strides rather than global TRAIL_TIER_STRIDES
+        custom_hist = OrbitHistory(numBodies=0)
+        custom_hist.data["strides"] = [1, 4]
+        custom_hist.addBody()
+        self.assertEqual(len(custom_hist.bodies[0]["tiers"]), 2)
+
+    def test_renderer_logs_warning_on_mismatched_history_count(self):
+        renderer = OrbitRenderer()
+        bodies = [
+            makeBody((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), SOLAR_MASS, 7e8, "yellow", "Sun"),
+            makeBody((AU_METERS, 0.0, 0.0), (0.0, 3e4, 0.0), 6e24, 6e6, "blue", "Earth"),
+        ]
+        history = OrbitHistory(numBodies=1)  # Deliberately mismatched
+        with self.assertLogs("PlanetaryOrbitSimulator.simulation.renderer", level="WARNING") as cm:
+            png = renderer.renderGraphBytes(bodies, history, 2.0, [0.0, 0.0], lambda _i: -1)
+        self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
+        self.assertTrue(any("mismatched history" in msg for msg in cm.output))
