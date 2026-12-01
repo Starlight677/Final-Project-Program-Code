@@ -4,7 +4,9 @@ from .collisions import CollisionResolver
 from .constants import (
     AU_METERS,
     COLOUR,
+    COMPACT_STAR_RADIUS,
     EARTH_MASS,
+    EARTH_RADIUS,
     G,
     MASS,
     MAX_ROLLBACK_SNAPSHOTS,
@@ -16,31 +18,30 @@ from .constants import (
     REF,
     SECONDS_PER_DAY,
     SOLAR_MASS,
+    SOLAR_RADIUS,
     TRAIL_TIER_CAPACITY,
     TRAIL_TIER_STRIDES,
     TRAIL_TIER_TRIM_MARGIN,
     VEL,
-    _makeBody,
     makeBody,
 )
 from .history import (
     OrbitHistory,
-    _countTierAppends,
-    _makeEmptyBodyHistory,
-    _makeEmptyHistory,
     countTierAppends,
     makeEmptyBodyHistory,
     makeEmptyHistory,
 )
 from .physics import NBodyIntegrator
-from .templates import SYSTEM_TEMPLATES, getAvailableTemplates, getTemplateConfig
+from .templates import SYSTEM_TEMPLATES, TemplateBody, getAvailableTemplates, getTemplateConfig
 from .trails import OrbitTrailExtractor
 
 __all__ = [
     "AU_METERS",
     "COLOUR",
+    "COMPACT_STAR_RADIUS",
     "CollisionResolver",
     "EARTH_MASS",
+    "EARTH_RADIUS",
     "G",
     "MASS",
     "MAX_ROLLBACK_SNAPSHOTS",
@@ -55,17 +56,16 @@ __all__ = [
     "PlanetarySimulationEngine",
     "RADIUS",
     "REF",
+    "RenderContext",
     "SECONDS_PER_DAY",
     "SOLAR_MASS",
+    "SOLAR_RADIUS",
     "SYSTEM_TEMPLATES",
     "TRAIL_TIER_CAPACITY",
     "TRAIL_TIER_STRIDES",
     "TRAIL_TIER_TRIM_MARGIN",
+    "TemplateBody",
     "VEL",
-    "_countTierAppends",
-    "_makeBody",
-    "_makeEmptyBodyHistory",
-    "_makeEmptyHistory",
     "countTierAppends",
     "getAvailableTemplates",
     "getTemplateConfig",
@@ -80,6 +80,9 @@ def __getattr__(name):
     if name == "OrbitRenderer":
         from .renderer import OrbitRenderer
         return OrbitRenderer
+    if name == "RenderContext":
+        from .renderer import RenderContext
+        return RenderContext
     if name == "PlanetarySimulationEngine":
         from .engine import PlanetarySimulationEngine
         return PlanetarySimulationEngine

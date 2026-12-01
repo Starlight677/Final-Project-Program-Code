@@ -12,24 +12,33 @@ class CollisionResolver:
 
     __slots__ = ()
 
+    @staticmethod
+    def _bodiesOverlap(body1, body2):
+        """Return True if two bodies overlap or touch based on their radii."""
+        pos1 = body1[POS]
+        pos2 = body2[POS]
+        dx = pos1[0] - pos2[0]
+        dy = pos1[1] - pos2[1]
+        dz = pos1[2] - pos2[2]
+        radSum = body1[RADIUS] + body2[RADIUS]
+        return dx * dx + dy * dy + dz * dz <= radSum * radSum
+
     def findCollidingPair(self, bodies):
         """Return the first pair of overlapping body indices, or None if no bodies overlap."""
         n = len(bodies)
         for i in range(n):
-            pos1 = bodies[i][POS]
-            r1 = bodies[i][RADIUS]
+            body1 = bodies[i]
             for j in range(i + 1, n):
-                pos2 = bodies[j][POS]
-                dx = pos1[0] - pos2[0]
-                dy = pos1[1] - pos2[1]
-                dz = pos1[2] - pos2[2]
-                radSum = r1 + bodies[j][RADIUS]
-                if dx * dx + dy * dy + dz * dz <= radSum * radSum:
+                if self._bodiesOverlap(body1, bodies[j]):
                     return i, j
         return None
 
     def mergePair(self, bodies, body1Index, body2Index):
-        """Merge two colliding bodies into the lower-indexed slot and remap body references."""
+        """Merge two colliding bodies into the dominant body's slot, returning (survivorIdx, removedIdx, mergedName).
+
+        survivorIdx is the merged body's post-pop index; removedIdx is the pre-pop index that was removed.
+        On equal mass, the lower-indexed body is kept as dominant.
+        """
         if body1Index > body2Index:
             body1Index, body2Index = body2Index, body1Index
 
@@ -46,7 +55,11 @@ class CollisionResolver:
             mergedMotion = [(body1[VEL][i] + body2[VEL][i]) / 2 for i in range(3)]
 
         mergedRadius = (body1[RADIUS] ** 3 + body2[RADIUS] ** 3) ** (1 / 3)
-        dominantBody = body1 if m1 >= m2 else body2
+        if m1 >= m2:
+            dominantIdx, removedIdx, dominantBody = body1Index, body2Index, body1
+        else:
+            dominantIdx, removedIdx, dominantBody = body2Index, body1Index, body2
+
         mergedColour = dominantBody[COLOUR][0] if isinstance(dominantBody[COLOUR], list) else dominantBody[COLOUR]
         mergedName = dominantBody[NAME]
         rawRef = dominantBody[REF] if len(dominantBody) > REF else -1
@@ -54,31 +67,60 @@ class CollisionResolver:
         if mergedRef in (body1Index, body2Index):
             mergedRef = -1
 
-        bodies[body1Index] = makeBody(
+        bodies[dominantIdx] = makeBody(
             mergedCoords, mergedMotion, totalMass, mergedRadius, mergedColour, mergedName, mergedRef
         )
-        bodies.pop(body2Index)
+        bodies.pop(removedIdx)
+        survivorIdx = dominantIdx - 1 if removedIdx < dominantIdx else dominantIdx
 
         for body in bodies:
             if len(body) > REF and isinstance(body[REF], int) and not isinstance(body[REF], bool):
-                if body[REF] == body2Index:
-                    body[REF] = -1
-                elif body[REF] > body2Index:
+                if body[REF] == removedIdx:
+                    body[REF] = survivorIdx
+                elif body[REF] > removedIdx:
                     body[REF] -= 1
 
-        return body1Index, body2Index, mergedName
+        return survivorIdx, removedIdx, mergedName
 
     def resolveAll(self, bodies, onMerge=None):
         """Resolve all currently overlapping body pairs before forces are applied."""
         merged = False
-        while True:
-            pair = self.findCollidingPair(bodies)
-            if pair is None:
-                break
-            i, j = pair
-            keptIdx, removedIdx, mergedName = self.mergePair(bodies, i, j)
+        checkedUpTo = 0
+        while checkedUpTo < len(bodies):
+            overlapIdx = None
+            bodyI = bodies[checkedUpTo]
+            for j in range(checkedUpTo + 1, len(bodies)):
+                if self._bodiesOverlap(bodyI, bodies[j]):
+                    overlapIdx = j
+                    break
+
+            if overlapIdx is None:
+                checkedUpTo += 1
+                continue
+
+            pairI, pairJ = checkedUpTo, overlapIdx
+            survivorIdx, removedIdx, mergedName = self.mergePair(bodies, pairI, pairJ)
             if onMerge is not None:
-                onMerge(keptIdx, removedIdx, mergedName)
-            logger.info("Body Collision resolved between body %d and body %d.", keptIdx, removedIdx)
+                onMerge(survivorIdx, removedIdx, mergedName)
+            logger.info("Body Collision resolved between body %d and body %d.", pairI, pairJ)
             merged = True
+
+            while True:
+                survivorBody = bodies[survivorIdx]
+                chainIdx = None
+                for k in range(len(bodies)):
+                    if k != survivorIdx and self._bodiesOverlap(survivorBody, bodies[k]):
+                        chainIdx = k
+                        break
+                if chainIdx is None:
+                    break
+                chainI, chainJ = survivorIdx, chainIdx
+                newSurvivorIdx, newRemovedIdx, newMergedName = self.mergePair(bodies, chainI, chainJ)
+                if onMerge is not None:
+                    onMerge(newSurvivorIdx, newRemovedIdx, newMergedName)
+                logger.info("Body Collision resolved between body %d and body %d.", chainI, chainJ)
+                if newRemovedIdx < checkedUpTo:
+                    checkedUpTo -= 1
+                survivorIdx = newSurvivorIdx
+
         return merged

@@ -4,7 +4,7 @@ from .collisions import CollisionResolver
 from .constants import AU_METERS, NAME, POS, REF
 from .history import OrbitHistory
 from .physics import NBodyIntegrator
-from .renderer import OrbitRenderer
+from .renderer import OrbitRenderer, RenderContext
 from .templates import getTemplateConfig
 from .trails import OrbitTrailExtractor
 
@@ -84,28 +84,26 @@ class PlanetarySimulationEngine:
         else:
             body.append(refIndex)
 
-    def _onBodiesMerged(self, keptIdx, removedIdx, mergedName):
+    def _onBodiesMerged(self, survivorIdx, removedIdx, mergedName):
         """Synchronize history buffers and focus tracking after a collision merge."""
         self._history.removeBody(removedIdx)
         if self.focusBody == removedIdx:
-            self.focusBody = -1
-            self.focusBodyName = "None"
-        else:
-            if self.focusBody > removedIdx:
-                self.focusBody -= 1
-            if self.focusBody == keptIdx:
-                self.focusBodyName = mergedName
+            self.focusBody = survivorIdx
+        elif self.focusBody > removedIdx:
+            self.focusBody -= 1
+        if self.focusBody == survivorIdx:
+            self.focusBodyName = mergedName
 
     def _resolveCollisions(self):
         """Resolve all currently overlapping body pairs before forces are applied."""
         return self._collisionResolver.resolveAll(self.listOfBodies, onMerge=self._onBodiesMerged)
 
     def mergeCollidingBodies(self, body1Index, body2Index):
-        """Merge two colliding bodies into the lower-indexed slot and remap tracking structures."""
-        keptIdx, removedIdx, mergedName = self._collisionResolver.mergePair(
+        """Merge two colliding bodies into the dominant body's slot and remap tracking structures."""
+        survivorIdx, removedIdx, mergedName = self._collisionResolver.mergePair(
             self.listOfBodies, body1Index, body2Index
         )
-        self._onBodiesMerged(keptIdx, removedIdx, mergedName)
+        self._onBodiesMerged(survivorIdx, removedIdx, mergedName)
 
     def updateFocusPoint(self):
         """Synchronize focusPoint and focusBodyName with the currently selected focusBody."""
@@ -137,40 +135,46 @@ class PlanetarySimulationEngine:
 
     def plotBodyPoints(self, ax, body, bodyIndex, viewBounds=None, pixelSizeAU=None, refSliceCache=None):
         """Plot a body's orbital trail and current marker onto ax."""
-        return self._renderer.plotBodyPoints(
-            ax,
-            body,
-            bodyIndex,
-            self.listOfBodies,
-            self._history,
-            self.simulationSize,
-            self.focusPoint,
-            self.getBodyReference,
+        if viewBounds is None or pixelSizeAU is None:
+            defaultBounds, defaultPixelSize = self._renderer.getViewMetrics(self.simulationSize, self.focusPoint)
+            if viewBounds is None:
+                viewBounds = defaultBounds
+            if pixelSizeAU is None:
+                pixelSizeAU = defaultPixelSize
+        ctx = RenderContext(
+            bodies=self.listOfBodies,
+            history=self._history,
+            simulationSize=self.simulationSize,
+            focusPoint=self.focusPoint,
+            getBodyReference=self.getBodyReference,
             viewBounds=viewBounds,
             pixelSizeAU=pixelSizeAU,
-            refSliceCache=refSliceCache,
+            refSliceCache={} if refSliceCache is None else refSliceCache,
         )
+        return self._renderer.plotBodyPoints(ax, bodyIndex, ctx)
 
     def tickSimulation(self):
-        """Advance the simulation by one tick on the exact all-pairs scalar path."""
-        self._integrator.tickScalar(
+        """Advance the simulation by one tick."""
+        self.simulationTime = self._integrator.advance(
             self.listOfBodies,
+            self.simulationTime,
+            self.simulationTime + 1,
             self.secondsPerSimulationTick,
+            self.ticksPerStorageUpdate,
+            onSample=self._history.recordSampleCoords,
+            onSampleArray=self._history.recordPositionsFromArray,
             resolveCollisions=self._resolveCollisions,
         )
-        if self.ticksPerStorageUpdate > 0 and self.simulationTime % self.ticksPerStorageUpdate == 0:
-            self.updateStoredPath()
 
-    def runSimulation(self, setTicks=None):
-        """Advance the simulation until targetTicks (or indefinitely if setTicks is None)."""
-        targetTicks = None
-        if setTicks is not None:
-            targetTicks = round(setTicks)
-            if targetTicks <= self.simulationTime:
-                return
+    def runSimulation(self, setTicks):
+        """Advance the simulation until targetTicks."""
+        if setTicks is None:
+            raise ValueError("setTicks must be an integer")
+        targetTicks = round(setTicks)
+        if targetTicks <= self.simulationTime:
+            return
 
         self._history.pushSnapshot(self.simulationTime, self.listOfBodies)
-        startTime = self.simulationTime
         self.simulationTime = self._integrator.advance(
             self.listOfBodies,
             self.simulationTime,
@@ -182,13 +186,6 @@ class PlanetarySimulationEngine:
             resolveCollisions=self._resolveCollisions,
         )
 
-        if (
-            targetTicks is not None
-            and self.simulationTime > startTime
-            and self.ticksPerPageUpdate < self.ticksPerStorageUpdate
-        ):
-            self.updateStoredPath()
-
     def loadTemplates(self, templateNumber=0):
         """Populate engine bodies and timing parameters from SYSTEM_TEMPLATES."""
         cfg = getTemplateConfig(templateNumber)
@@ -198,6 +195,10 @@ class PlanetarySimulationEngine:
         self.ticksPerStorageUpdate = cfg["ticksPerStorageUpdate"]
         self.ticksPerPageUpdate = cfg["ticksPerPageUpdate"]
         self.simulationName = cfg["simulationName"]
+        self.simulationTime = 0
+        self.focusBody = -1
+        self.focusBodyName = "None"
+        self.focusPoint = [0, 0]
         self.resetHistory()
 
     def rollbackSimulation(self):

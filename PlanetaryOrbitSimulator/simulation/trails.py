@@ -120,7 +120,7 @@ class OrbitTrailExtractor:
 
     def extractTrail(
         self,
-        historyData,
+        history,
         bodyHist,
         currentX,
         currentY,
@@ -136,10 +136,9 @@ class OrbitTrailExtractor:
         Extract a single-revolution orbital trail in world coordinates by walking
         multi-resolution stride tiers from finest to coarsest.
         """
-        data = historyData.data if hasattr(historyData, "data") else historyData
         useRelative = refHist is not None
-        globalCount = data["sampleCount"]
-        strides = data["strides"]
+        globalCount = history.sampleCount
+        strides = history.strides
         commonStart = (
             max(bodyHist["startSample"], refHist["startSample"])
             if useRelative else bodyHist["startSample"]

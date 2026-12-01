@@ -37,11 +37,6 @@ def makeEmptyHistory(numBodies=0):
     }
 
 
-_countTierAppends = countTierAppends
-_makeEmptyBodyHistory = makeEmptyBodyHistory
-_makeEmptyHistory = makeEmptyHistory
-
-
 class OrbitHistory:
     """Manages version-2 multi-resolution orbital trails and pre-step rollback snapshots."""
 
@@ -89,14 +84,16 @@ class OrbitHistory:
         strides = history["strides"]
         bodyHistories = history["bodies"]
         maxLen = TRAIL_TIER_CAPACITY + TRAIL_TIER_TRIM_MARGIN
+        xs = xsAU.tolist() if hasattr(xsAU, "tolist") else [float(v) for v in xsAU]
+        ys = ysAU.tolist() if hasattr(ysAU, "tolist") else [float(v) for v in ysAU]
 
         for tierIdx, stride in enumerate(strides):
             if sampleIndex % stride != 0:
                 continue
             for bodyIdx, bodyHist in enumerate(bodyHistories):
                 tier = bodyHist["tiers"][tierIdx]
-                tier[0].append(float(xsAU[bodyIdx]))
-                tier[1].append(float(ysAU[bodyIdx]))
+                tier[0].append(xs[bodyIdx])
+                tier[1].append(ys[bodyIdx])
                 if len(tier[0]) > maxLen:
                     tier[0] = tier[0][-TRAIL_TIER_CAPACITY:]
                     tier[1] = tier[1][-TRAIL_TIER_CAPACITY:]

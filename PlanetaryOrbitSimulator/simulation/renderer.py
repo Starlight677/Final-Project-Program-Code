@@ -1,5 +1,6 @@
 """Stateless, thread-safe Matplotlib PNG rendering for orbital simulations."""
 
+from dataclasses import dataclass
 import io
 
 import matplotlib
@@ -9,11 +10,27 @@ matplotlib.rcParams["path.simplify_threshold"] = 0.2
 matplotlib.rcParams["agg.path.chunksize"] = 10000
 
 from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.collections import LineCollection
 from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
+import numpy as np
 
 from .constants import AU_METERS, COLOUR, POS
 from .trails import OrbitTrailExtractor
+
+
+@dataclass(frozen=True, slots=True)
+class RenderContext:
+    """Bundled read-only viewport and history inputs for rendering body trails and markers."""
+
+    bodies: list
+    history: object
+    simulationSize: float
+    focusPoint: list
+    getBodyReference: object
+    viewBounds: tuple
+    pixelSizeAU: float
+    refSliceCache: dict
 
 
 class OrbitRenderer:
@@ -36,75 +53,66 @@ class OrbitRenderer:
         pixelSizeAU = (2.0 * simulationSize) / 738.0 if simulationSize > 0 else 0.0
         return viewBounds, pixelSizeAU
 
-    def plotBodyPoints(
-        self,
-        ax,
-        body,
-        bodyIndex,
-        bodies,
-        historyData,
-        simulationSize,
-        focusPoint,
-        getBodyReference,
-        viewBounds=None,
-        pixelSizeAU=None,
-        refSliceCache=None,
-    ):
-        """Plot a body's orbital trail and current marker onto ax."""
-        data = historyData.data if hasattr(historyData, "data") else historyData
-        if viewBounds is None or pixelSizeAU is None:
-            defaultBounds, defaultPixelSize = self.getViewMetrics(simulationSize, focusPoint)
-            if viewBounds is None:
-                viewBounds = defaultBounds
-            if pixelSizeAU is None:
-                pixelSizeAU = defaultPixelSize
-
-        bodyHist = data["bodies"][bodyIndex]
+    def _extractBodyPlotData(self, ctx, bodyIndex):
+        """Extract trail coordinates, marker coordinates, and colours for a single body."""
+        body = ctx.bodies[bodyIndex]
+        historyBodies = ctx.history.bodies
+        bodyHist = historyBodies[bodyIndex]
         currentX = body[POS][0] / AU_METERS
         currentY = body[POS][1] / AU_METERS
 
-        refIdx = getBodyReference(bodyIndex)
+        refIdx = ctx.getBodyReference(bodyIndex)
         if refIdx != -1:
-            refHist = data["bodies"][refIdx]
-            refCurrentX = bodies[refIdx][POS][0] / AU_METERS
-            refCurrentY = bodies[refIdx][POS][1] / AU_METERS
+            refHist = historyBodies[refIdx]
+            refCurrentX = ctx.bodies[refIdx][POS][0] / AU_METERS
+            refCurrentY = ctx.bodies[refIdx][POS][1] / AU_METERS
         else:
             refHist = None
             refCurrentX = refCurrentY = 0.0
 
         plotX, plotY = self.trailExtractor.extractTrail(
-            data,
+            ctx.history,
             bodyHist,
             currentX,
             currentY,
             refHist=refHist,
             refCurrentX=refCurrentX,
             refCurrentY=refCurrentY,
-            viewBounds=viewBounds,
-            pixelSizeAU=pixelSizeAU,
+            viewBounds=ctx.viewBounds,
+            pixelSizeAU=ctx.pixelSizeAU,
             refIdx=refIdx,
-            refSliceCache=refSliceCache,
+            refSliceCache=ctx.refSliceCache,
         )
 
         colours = body[COLOUR]
         lineColour, markerColour = colours if isinstance(colours, (list, tuple)) else (colours, colours)
 
-        if plotX is not None and plotX.size > 0:
-            ax.plot(plotX, plotY, color=lineColour)
-
-        minViewX, maxViewX, minViewY, maxViewY = viewBounds
-        markerMargin = 0.05 * simulationSize if simulationSize > 0 else 0.0
+        minViewX, maxViewX, minViewY, maxViewY = ctx.viewBounds
+        markerMargin = 0.05 * ctx.simulationSize if ctx.simulationSize > 0 else 0.0
+        markerPos = None
         if (
             minViewX - markerMargin <= currentX <= maxViewX + markerMargin
             and minViewY - markerMargin <= currentY <= maxViewY + markerMargin
         ):
-            ax.plot(currentX, currentY, "o", color=markerColour)
+            markerPos = (currentX, currentY)
+
+        return plotX, plotY, lineColour, markerPos, markerColour
+
+    def plotBodyPoints(self, ax, bodyIndex, ctx):
+        """Plot a body's orbital trail and current marker onto ax."""
+        plotX, plotY, lineColour, markerPos, markerColour = self._extractBodyPlotData(ctx, bodyIndex)
+
+        if plotX is not None and plotX.size > 0:
+            ax.plot(plotX, plotY, color=lineColour)
+
+        if markerPos is not None:
+            ax.plot(markerPos[0], markerPos[1], "o", color=markerColour)
         return ax
 
     def renderGraphBytes(
         self,
         bodies,
-        historyData,
+        history,
         simulationSize,
         focusPoint,
         getBodyReference,
@@ -136,24 +144,41 @@ class OrbitRenderer:
         ax.yaxis.set_major_locator(MaxNLocator(nbins=6))
         ax.grid(True, alpha=0.35)
 
-        refSliceCache = {}
+        ctx = RenderContext(
+            bodies=bodies,
+            history=history,
+            simulationSize=simulationSize,
+            focusPoint=focusPoint,
+            getBodyReference=getBodyReference,
+            viewBounds=viewBounds,
+            pixelSizeAU=pixelSizeAU,
+            refSliceCache={},
+        )
+
+        trailSegments = []
+        trailColours = []
+        markerXs = []
+        markerYs = []
+        markerColours = []
+
         for bodyIndex in range(len(bodies) - 1, -1, -1):
             try:
-                self.plotBodyPoints(
-                    ax,
-                    bodies[bodyIndex],
-                    bodyIndex,
-                    bodies,
-                    historyData,
-                    simulationSize,
-                    focusPoint,
-                    getBodyReference,
-                    viewBounds=viewBounds,
-                    pixelSizeAU=pixelSizeAU,
-                    refSliceCache=refSliceCache,
-                )
+                plotX, plotY, lineColour, markerPos, markerColour = self._extractBodyPlotData(ctx, bodyIndex)
             except IndexError:
                 continue
+
+            if plotX is not None and plotX.size >= 2:
+                trailSegments.append(np.column_stack((plotX, plotY)))
+                trailColours.append(lineColour)
+            if markerPos is not None:
+                markerXs.append(markerPos[0])
+                markerYs.append(markerPos[1])
+                markerColours.append(markerColour)
+
+        if trailSegments:
+            ax.add_collection(LineCollection(trailSegments, colors=trailColours, linewidths=1.5))
+        if markerXs:
+            ax.scatter(markerXs, markerYs, c=markerColours, s=36, zorder=3)
 
         buf = io.BytesIO()
         fig.savefig(buf, format="png", pil_kwargs={"compress_level": 1})

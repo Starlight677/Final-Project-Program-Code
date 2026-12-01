@@ -8,7 +8,6 @@ from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.test import TestCase
 
-from PlanetaryOrbitSimulator import planetarySimulationEngine as legacy_engine_module
 from PlanetaryOrbitSimulator.models import StoredSimulation, UserProfile
 from PlanetaryOrbitSimulator.simulation import (
     AU_METERS,
@@ -34,6 +33,7 @@ from PlanetaryOrbitSimulator.simulation import (
     PlanetarySimulationEngine,
     countTierAppends,
     getAvailableTemplates,
+    getTemplateConfig,
     makeBody,
 )
 
@@ -111,9 +111,15 @@ class PhysicsEngineTests(TestCase):
 
         eng_scalar = copy.deepcopy(eng_np)
         eng_np.runSimulation(200)
-        for _ in range(200):
-            eng_scalar.tickSimulation()
-            eng_scalar.simulationTime += 1
+        eng_scalar.simulationTime = NBodyIntegrator().stepScalar(
+            eng_scalar.listOfBodies,
+            0,
+            200,
+            eng_scalar.secondsPerSimulationTick,
+            eng_scalar.ticksPerStorageUpdate,
+            onSample=eng_scalar.history.recordSampleCoords,
+            resolveCollisions=eng_scalar._resolveCollisions,
+        )
 
         max_diff = max(
             abs(eng_np.listOfBodies[i][POS][k] - eng_scalar.listOfBodies[i][POS][k])
@@ -200,7 +206,7 @@ class PhysicsEngineTests(TestCase):
         engine.runSimulation(3)
         self.assertEqual(engine.simulationTime, 3)
         self.assertAlmostEqual(engine.listOfBodies[0][POS][2], 3e9 + 4500.0)
-        self.assertEqual(engine.bodyPoints["sampleCount"], 2)
+        self.assertEqual(engine.bodyPoints["sampleCount"], 1)
 
         # One rollback restores exact pre-step 3D state and rewinds all tiers in one call
         engine.rollbackSimulation()
@@ -688,7 +694,7 @@ class CollisionResolverTests(TestCase):
             makeBody((3e9, 0.0, 0.0), (0.0, 0.0, 0.0), 1.0, 1.0, "white", "Target", ref=-1),
         ]
         keptIdx, removedIdx, mergedName = resolver.mergePair(bodies, 2, 1)
-        self.assertEqual((keptIdx, removedIdx, mergedName), (1, 2, "Large"))
+        self.assertEqual((keptIdx, removedIdx, mergedName), (1, 1, "Large"))
         self.assertEqual(len(bodies), 5)
 
         merged = bodies[1]
@@ -697,8 +703,8 @@ class CollisionResolverTests(TestCase):
         self.assertAlmostEqual(merged[VEL][0], (1.0 * 10.0 + 3.0 * -5.0) / 4.0)
         self.assertAlmostEqual(merged[RADIUS], (3.0 ** 3 + 4.0 ** 3) ** (1 / 3))
         self.assertEqual(merged[REF], 0)
-        # Body previously referencing removed index 2 resets to -1
-        self.assertEqual(bodies[2][REF], -1)
+        # Body previously referencing merged index 2 now references survivor index 1
+        self.assertEqual(bodies[2][REF], 1)
         # Body previously referencing index 5 shifts down to 4
         self.assertEqual(bodies[3][REF], 4)
 
@@ -825,7 +831,133 @@ class EngineSerializationTests(TestCase):
         self.assertIsInstance(clone.history, OrbitHistory)
         self.assertEqual(clone.history.sampleCount, engine.history.sampleCount)
 
-        # Legacy planetarySimulationEngine module re-exports remain intact
-        self.assertIs(legacy_engine_module.PlanetarySimulationEngine, PlanetarySimulationEngine)
-        self.assertIs(legacy_engine_module._makeBody, makeBody)
-        self.assertIs(legacy_engine_module._countTierAppends, countTierAppends)
+
+class PlanFixesRegressionTests(TestCase):
+    def test_higher_index_dominant_merge_preserves_focus_ref_and_trail(self):
+        engine = PlanetarySimulationEngine()
+        engine.secondsPerSimulationTick = 60
+        engine.ticksPerStorageUpdate = 1
+        engine.ticksPerPageUpdate = 1
+        engine.listOfBodies = [
+            makeBody((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 1e20, 1e6, "grey", "Small", -1),
+            makeBody((1e5, 0.0, 0.0), (0.0, 0.0, 0.0), 1e30, 1e6, "yellow", "Big", -1),
+            makeBody((1e10, 0.0, 0.0), (0.0, 1000.0, 0.0), 1e20, 1e5, "white", "MoonOfBig", 1),
+        ]
+        engine.resetHistory()
+        engine.history.recordSampleCoords([99.0, 1.0, 2.0], [99.0, 3.0, 4.0])
+        engine.focusBody = 1
+        engine.updateFocusPoint()
+
+        engine.runSimulation(1)
+
+        self.assertEqual([b[NAME] for b in engine.listOfBodies], ["Big", "MoonOfBig"])
+        self.assertEqual(engine.focusBody, 0)
+        self.assertEqual(engine.focusBodyName, "Big")
+        self.assertEqual(engine.listOfBodies[1][REF], 0)
+        self.assertEqual(engine.bodyPoints["bodies"][0]["tiers"][0][0][0], 1.0)
+        self.assertEqual(engine.bodyPoints["bodies"][0]["tiers"][0][1][0], 3.0)
+
+    def test_merge_focus_shifts_intermediate_and_follows_absorbed_body(self):
+        # Unrelated focused body between removed index 0 and dominant index 2 shifts down
+        engine = PlanetarySimulationEngine()
+        engine.listOfBodies = [
+            makeBody((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 1.0, 10.0, "grey", "Small"),
+            makeBody((1e9, 0.0, 0.0), (0.0, 0.0, 0.0), 1.0, 1.0, "blue", "Watcher"),
+            makeBody((5.0, 0.0, 0.0), (0.0, 0.0, 0.0), 100.0, 10.0, "yellow", "Big"),
+        ]
+        engine.resetHistory()
+        engine.focusBody = 1
+        engine.updateFocusPoint()
+        engine.mergeCollidingBodies(0, 2)
+        self.assertEqual(engine.focusBody, 0)
+        self.assertEqual(engine.focusBodyName, "Watcher")
+
+        # Focus on absorbed body follows survivor and updates focusBodyName to mergedName
+        engine2 = PlanetarySimulationEngine()
+        engine2.listOfBodies = [
+            makeBody((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 1.0, 10.0, "grey", "Small"),
+            makeBody((5.0, 0.0, 0.0), (0.0, 0.0, 0.0), 100.0, 10.0, "yellow", "Big"),
+        ]
+        engine2.resetHistory()
+        engine2.focusBody = 0
+        engine2.updateFocusPoint()
+        engine2.mergeCollidingBodies(0, 1)
+        self.assertEqual(engine2.focusBody, 0)
+        self.assertEqual(engine2.focusBodyName, "Big")
+
+    def test_merge_pair_equal_mass_tie_keeps_lower_index_regardless_of_arg_order(self):
+        resolver = CollisionResolver()
+        bodies_ab = [
+            makeBody((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 10.0, 5.0, "red", "First"),
+            makeBody((1.0, 0.0, 0.0), (0.0, 0.0, 0.0), 10.0, 5.0, "blue", "Second"),
+        ]
+        bodies_ba = copy.deepcopy(bodies_ab)
+
+        res_ab = resolver.mergePair(bodies_ab, 0, 1)
+        res_ba = resolver.mergePair(bodies_ba, 1, 0)
+        self.assertEqual(res_ab, (0, 1, "First"))
+        self.assertEqual(res_ba, (0, 1, "First"))
+
+    def test_resolve_all_cascades_backward_into_earlier_bodies(self):
+        resolver = CollisionResolver()
+        # Body 0 does not overlap 1 or 2 initially, but 1+2 grow in radius enough to overlap 0
+        bodies = [
+            makeBody((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 10.0, 10.0, "white", "B0"),
+            makeBody((21.0, 0.0, 0.0), (0.0, 0.0, 0.0), 10.0, 10.0, "white", "B1"),
+            makeBody((22.0, 0.0, 0.0), (0.0, 0.0, 0.0), 10.0, 10.0, "white", "B2"),
+        ]
+        merged = resolver.resolveAll(bodies)
+        self.assertTrue(merged)
+        self.assertEqual(len(bodies), 1)
+        self.assertAlmostEqual(bodies[0][MASS], 30.0)
+
+    def test_run_simulation_and_advance_reject_none_target_ticks(self):
+        engine = PlanetarySimulationEngine()
+        engine.loadTemplates(4)
+        with self.assertRaises(TypeError):
+            engine.runSimulation()
+        with self.assertRaises(ValueError):
+            engine.runSimulation(None)
+        with self.assertRaises(ValueError):
+            NBodyIntegrator().advance(engine.listOfBodies, 0, None, 60, 10)
+
+    def test_tick_simulation_advances_time_and_records_at_storage_interval(self):
+        engine = PlanetarySimulationEngine()
+        engine.loadTemplates(4)
+        engine.ticksPerStorageUpdate = 2
+        engine.tickSimulation()
+        self.assertEqual(engine.simulationTime, 1)
+        self.assertEqual(engine.history.sampleCount, 1)
+        engine.tickSimulation()
+        self.assertEqual(engine.simulationTime, 2)
+        self.assertEqual(engine.history.sampleCount, 1)
+        engine.tickSimulation()
+        self.assertEqual(engine.simulationTime, 3)
+        self.assertEqual(engine.history.sampleCount, 2)
+
+    def test_template_validation_and_all_templates_load(self):
+        with self.assertRaises(ValueError):
+            getTemplateConfig(999)
+
+        for tpl in getAvailableTemplates(includeExperimental=True):
+            cfg = getTemplateConfig(tpl["id"])
+            self.assertGreaterEqual(cfg["ticksPerStorageUpdate"], 1)
+            self.assertGreaterEqual(cfg["ticksPerPageUpdate"], 1)
+            for idx, body in enumerate(cfg["bodies"]):
+                ref = body[REF]
+                self.assertTrue(ref == -1 or (0 <= ref < len(cfg["bodies"]) and ref != idx))
+
+    def test_load_templates_resets_time_and_focus_state(self):
+        engine = PlanetarySimulationEngine()
+        engine.loadTemplates(0)
+        engine.runSimulation(engine.ticksPerPageUpdate)
+        engine.focusBody = 3
+        engine.updateFocusPoint()
+        self.assertGreater(engine.simulationTime, 0)
+        self.assertEqual(engine.focusBody, 3)
+
+        engine.loadTemplates(4)
+        self.assertEqual(engine.simulationTime, 0)
+        self.assertEqual(engine.focusBody, -1)
+        self.assertEqual(engine.focusBodyName, "None")
+        self.assertEqual(engine.focusPoint, [0, 0])

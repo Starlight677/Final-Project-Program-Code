@@ -12,44 +12,10 @@ class NBodyIntegrator:
 
     __slots__ = ()
 
-    def tickScalar(self, bodies, dt, resolveCollisions=None):
-        """Advance bodies by one tick on the exact all-pairs scalar path."""
-        if resolveCollisions is not None:
-            resolveCollisions()
-        n = len(bodies)
-        sqrt = math.sqrt
-
-        for i in range(n):
-            body1 = bodies[i]
-            pos1, vel1, m1 = body1[POS], body1[VEL], body1[MASS]
-            for j in range(i + 1, n):
-                body2 = bodies[j]
-                pos2, vel2 = body2[POS], body2[VEL]
-                dx = pos1[0] - pos2[0]
-                dy = pos1[1] - pos2[1]
-                dz = pos1[2] - pos2[2]
-                distSq = dx * dx + dy * dy + dz * dz
-                if distSq <= 0.0:
-                    continue
-                invDistCubed = G / (distSq * sqrt(distSq))
-                f1 = body2[MASS] * invDistCubed * dt
-                f2 = m1 * invDistCubed * dt
-                vel1[0] -= dx * f1
-                vel1[1] -= dy * f1
-                vel1[2] -= dz * f1
-                vel2[0] += dx * f2
-                vel2[1] += dy * f2
-                vel2[2] += dz * f2
-
-        for body in bodies:
-            pos = body[POS]
-            vel = body[VEL]
-            pos[0] += vel[0] * dt
-            pos[1] += vel[1] * dt
-            pos[2] += vel[2] * dt
-
     def stepScalar(self, bodies, startTime, targetTicks, dt, storageInterval, onSample=None, resolveCollisions=None):
         """Advance N < NUMPY_BODY_THRESHOLD systems using a hoisted exact all-pairs scalar loop."""
+        if targetTicks is None:
+            raise ValueError("targetTicks must be an integer")
         if resolveCollisions is not None:
             resolveCollisions()
         invAU = 1.0 / AU_METERS
@@ -86,7 +52,7 @@ class NBodyIntegrator:
 
         n, xs, ys, zs, vxs, vys, vzs, pairs = unpack()
 
-        while targetTicks is None or simTime < targetTicks:
+        while simTime < targetTicks:
             pvx, pvy, pvz = vxs[:], vys[:], vzs[:]
             collided = False
             for i, j, gmj_dt, gmi_dt, radSumSq in pairs:
@@ -140,6 +106,16 @@ class NBodyIntegrator:
         return pos, vel, mass, radSumSq
 
     @staticmethod
+    def _allocNumpyBuffers(n):
+        """Allocate reusable scratch arrays for the vectorized N-body loop."""
+        diff = np.empty((n, n, 3), dtype=np.float64)
+        distSq = np.empty((n, n), dtype=np.float64)
+        invD3 = np.empty((n, n), dtype=np.float64)
+        acc = np.empty((n, 3), dtype=np.float64)
+        diagIdx = np.arange(n)
+        return diff, distSq, invD3, acc, diagIdx
+
+    @staticmethod
     def _syncNumpyState(bodies, pos, vel):
         """Write vectorized NumPy positions and velocities back into bodies."""
         for i, body in enumerate(bodies):
@@ -152,16 +128,19 @@ class NBodyIntegrator:
 
     def stepNumpy(self, bodies, startTime, targetTicks, dt, storageInterval, onSampleArray=None, resolveCollisions=None):
         """Advance N >= NUMPY_BODY_THRESHOLD systems using exact vectorized all-pairs gravity."""
+        if targetTicks is None:
+            raise ValueError("targetTicks must be an integer")
         if resolveCollisions is not None and resolveCollisions() and len(bodies) < NUMPY_BODY_THRESHOLD:
             return startTime
         pos, vel, mass, radSumSq = self._packNumpyState(bodies)
+        diff, distSq, invD3, acc, diagIdx = self._allocNumpyBuffers(len(bodies))
         dtFloat = float(dt)
         simTime = startTime
 
-        while targetTicks is None or simTime < targetTicks:
-            diff = pos[None, :, :] - pos[:, None, :]
-            distSq = np.einsum("ijk,ijk->ij", diff, diff)
-            np.fill_diagonal(distSq, np.inf)
+        while simTime < targetTicks:
+            np.subtract(pos[None, :, :], pos[:, None, :], out=diff)
+            np.einsum("ijk,ijk->ij", diff, diff, out=distSq)
+            distSq[diagIdx, diagIdx] = np.inf
 
             if np.any(distSq <= radSumSq):
                 self._syncNumpyState(bodies, pos, vel)
@@ -170,12 +149,17 @@ class NBodyIntegrator:
                 if len(bodies) < NUMPY_BODY_THRESHOLD:
                     return simTime
                 pos, vel, mass, radSumSq = self._packNumpyState(bodies)
+                diff, distSq, invD3, acc, diagIdx = self._allocNumpyBuffers(len(bodies))
                 continue
 
-            invD3 = G / (distSq * np.sqrt(distSq))
-            acc = np.einsum("ij,j,ijk->ik", invD3, mass, diff)
-            vel += acc * dtFloat
-            pos += vel * dtFloat
+            np.sqrt(distSq, out=invD3)
+            np.multiply(invD3, distSq, out=invD3)
+            np.divide(G, invD3, out=invD3)
+            np.einsum("ij,j,ijk->ik", invD3, mass, diff, out=acc)
+            acc *= dtFloat
+            vel += acc
+            np.multiply(vel, dtFloat, out=acc)
+            pos += acc
 
             if storageInterval > 0 and simTime % storageInterval == 0 and onSampleArray is not None:
                 onSampleArray(pos)
@@ -197,6 +181,8 @@ class NBodyIntegrator:
         resolveCollisions=None,
     ):
         """Advance bodies to targetTicks, dispatching between NumPy and scalar integrators."""
+        if targetTicks is None:
+            raise ValueError("targetTicks must be an integer")
         simTime = startTime
         if len(bodies) >= NUMPY_BODY_THRESHOLD:
             simTime = self.stepNumpy(
@@ -209,7 +195,7 @@ class NBodyIntegrator:
                 resolveCollisions=resolveCollisions,
             )
 
-        if targetTicks is None or simTime < targetTicks:
+        if simTime < targetTicks:
             simTime = self.stepScalar(
                 bodies,
                 simTime,
