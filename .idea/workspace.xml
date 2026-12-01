@@ -4,10 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="d071fc40-22ed-46e2-977b-dded7baf679a" name="Changes" comment="Corrected spelling mistake in run page.">
-      <change afterPath="$PROJECT_DIR$/db.sqlite3" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-    </list>
+    <list default="true" id="d071fc40-22ed-46e2-977b-dded7baf679a" name="Changes" comment="Improved handling of rollback history for efficiency." />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -22,6 +19,11 @@
     </option>
   </component>
   <component name="Git.Settings">
+    <option name="RECENT_BRANCH_BY_REPOSITORY">
+      <map>
+        <entry key="$PROJECT_DIR$" value="Post-Project-Development" />
+      </map>
+    </option>
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
   <component name="GitHubPullRequestSearchHistory">{
@@ -33,9 +35,68 @@
   <component name="GithubPullRequestsUISettings">{
   &quot;selectedUrlAndAccountId&quot;: {
     &quot;url&quot;: &quot;https://github.com/Starlight677/Final-Project-Program-Code.git&quot;,
-    &quot;accountId&quot;: &quot;06d90f76-a773-44e1-93c9-9377767df882&quot;
+    &quot;accountId&quot;: &quot;7434f029-82ea-4461-a0ea-0ad0f18b8a57&quot;
   }
 }</component>
+  <component name="NextEditCompletionFeaturesState">
+    <decayedCancelled>
+      <entry key="MS100" value="1.0112229985948433" />
+      <entry key="MS500" value="1.656980815201826" />
+      <entry key="S2" value="4.774793719214867" />
+      <entry key="S5" value="8.112751101034341" />
+      <entry key="S10" value="10.139044822454927" />
+      <entry key="S30" value="11.931787052059663" />
+      <entry key="S60" value="12.449940588196698" />
+      <entry key="M2" value="12.737651664379078" />
+      <entry key="M5" value="14.028936579377362" />
+      <entry key="M10" value="17.60843016161051" />
+      <entry key="M15" value="20.51650195812754" />
+      <entry key="M30" value="27.22833809998694" />
+      <entry key="H1" value="47.376405083838" />
+      <entry key="H2" value="107.82451532638153" />
+      <entry key="H4" value="206.0140334569506" />
+      <entry key="D1" value="396.53075410202257" />
+      <entry key="W1" value="447.7355813275814" />
+    </decayedCancelled>
+    <decayedSelected>
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="0.0" />
+      <entry key="S2" value="0.0" />
+      <entry key="S5" value="0.0" />
+      <entry key="S10" value="0.0" />
+      <entry key="S30" value="0.0" />
+      <entry key="S60" value="0.0" />
+      <entry key="M2" value="0.0" />
+      <entry key="M5" value="0.0" />
+      <entry key="M10" value="0.0" />
+      <entry key="M15" value="0.0" />
+      <entry key="M30" value="0.0" />
+      <entry key="H1" value="0.0" />
+      <entry key="H2" value="0.0" />
+      <entry key="H4" value="0.0" />
+      <entry key="D1" value="0.0" />
+      <entry key="W1" value="0.0" />
+    </decayedSelected>
+    <decayedShown>
+      <entry key="MS100" value="0.9901862781714003" />
+      <entry key="MS500" value="1.628620095782259" />
+      <entry key="S2" value="4.7109142804508215" />
+      <entry key="S5" value="8.070832388431123" />
+      <entry key="S10" value="10.1142066291728" />
+      <entry key="S30" value="11.922499409844248" />
+      <entry key="S60" value="12.445160265384288" />
+      <entry key="M2" value="12.7352261014863" />
+      <entry key="M5" value="14.02794622700101" />
+      <entry key="M10" value="17.607914133291427" />
+      <entry key="M15" value="20.516136938892167" />
+      <entry key="M30" value="27.228063500257772" />
+      <entry key="H1" value="47.37609798517756" />
+      <entry key="H2" value="107.82417103293075" />
+      <entry key="H4" value="206.01372430552863" />
+      <entry key="D1" value="396.53066024441733" />
+      <entry key="W1" value="447.7355663158808" />
+    </decayedShown>
+  </component>
   <component name="ProjectColorInfo">{
   &quot;associatedIndex&quot;: 4
 }</component>
@@ -47,14 +108,26 @@
   <component name="PropertiesComponent">{
   &quot;keyToString&quot;: {
     &quot;DefaultHtmlFileTemplate&quot;: &quot;HTML File&quot;,
+    &quot;Django Server.Final Project Program.executor&quot;: &quot;Run&quot;,
     &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
     &quot;Python.main.executor&quot;: &quot;Run&quot;,
     &quot;Python.twobodytesting.executor&quot;: &quot;Run&quot;,
+    &quot;RunOnceActivity.OpenDjangoStructureViewOnStart&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;master&quot;,
-    &quot;last_opened_file_path&quot;: &quot;C:/Users/mcleo/OneDrive/Documents/ARU Year 4/Final Project/Final Project Program&quot;
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;Extensive-Overwrite&quot;,
+    &quot;last_opened_file_path&quot;: &quot;C:/Users/mcleo/OneDrive/Documents/ARU Year 4/Final Project/Final Project Program&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.jshint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.jshint&quot;: &quot;&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;python.packages.toolwindow.project.migrated.to.right.top.v2&quot;: &quot;true&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;com.intellij.python.django.customization.DjangoModulesConfigurable&quot;
   }
 }</component>
   <component name="RecentsManager">
@@ -66,10 +139,41 @@
       <recent name="C:\Users\mcleo\OneDrive\Documents\ARU Year 4\Final Project\Final Project Program\media" />
     </key>
   </component>
+  <component name="RunManager">
+    <configuration name="Final Project Program" type="Python.DjangoServer" factoryName="Django server">
+      <module name="Final Project Program" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <envs>
+        <env name="PYTHONUNBUFFERED" value="1" />
+        <env name="DJANGO_SETTINGS_MODULE" value="PlanetaryOrbitSimulator.settings" />
+      </envs>
+      <option name="SDK_HOME" value="" />
+      <option name="SDK_NAME" value="~\PycharmProjects\Final-Project-Program-Code_2\.venv" />
+      <option name="WORKING_DIRECTORY" value="" />
+      <option name="IS_MODULE_SDK" value="false" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <option name="RUN_TOOL" value="" />
+      <option name="RUN_AS_SCRIPT" value="" />
+      <option name="launchJavascriptDebuger" value="false" />
+      <option name="port" value="8000" />
+      <option name="host" value="" />
+      <option name="additionalOptions" value="" />
+      <option name="browserUrl" value="" />
+      <option name="runTestServer" value="false" />
+      <option name="runNoReload" value="false" />
+      <option name="useCustomRunCommand" value="false" />
+      <option name="customRunCommand" value="" />
+      <method v="2" />
+    </configuration>
+  </component>
   <component name="SharedIndexes">
     <attachedChunks>
       <set>
-        <option value="bundled-python-sdk-f2b7a9f6281b-6e1f45a539f7-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-253.29346.142" />
+        <option value="bundled-js-predefined-d6986cc7102b-56aff7b04f6f-JavaScript-PY-263.7307.329" />
+        <option value="bundled-python-sdk-9e1d95ea72ba-e0583fc556d1-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-263.7307.329" />
       </set>
     </attachedChunks>
   </component>
@@ -80,166 +184,10 @@
       <option name="number" value="Default" />
       <option name="presentableId" value="Default" />
       <updated>1779351571015</updated>
-    </task>
-    <task id="LOCAL-00009" summary="Some progress on making the simulation work with the web interface.">
-      <option name="closed" value="true" />
-      <created>1781628410243</created>
-      <option name="number" value="00009" />
-      <option name="presentableId" value="LOCAL-00009" />
-      <option name="project" value="LOCAL" />
-      <updated>1781628410243</updated>
-    </task>
-    <task id="LOCAL-00010" summary="Allowed simulation graph to display and be ticked by the website.">
-      <option name="closed" value="true" />
-      <created>1782207037961</created>
-      <option name="number" value="00010" />
-      <option name="presentableId" value="LOCAL-00010" />
-      <option name="project" value="LOCAL" />
-      <updated>1782207037961</updated>
-    </task>
-    <task id="LOCAL-00011" summary="Updated program to store data in the session, rather than a global variable.">
-      <option name="closed" value="true" />
-      <created>1782216850844</created>
-      <option name="number" value="00011" />
-      <option name="presentableId" value="LOCAL-00011" />
-      <option name="project" value="LOCAL" />
-      <updated>1782216850844</updated>
-    </task>
-    <task id="LOCAL-00012" summary="Added visual improvements and the ability to automatically tick the simulation.">
-      <option name="closed" value="true" />
-      <created>1782229699409</created>
-      <option name="number" value="00012" />
-      <option name="presentableId" value="LOCAL-00012" />
-      <option name="project" value="LOCAL" />
-      <updated>1782229699409</updated>
-    </task>
-    <task id="LOCAL-00013" summary="Added the ability to pick from starting templates.">
-      <option name="closed" value="true" />
-      <created>1782298257746</created>
-      <option name="number" value="00013" />
-      <option name="presentableId" value="LOCAL-00013" />
-      <option name="project" value="LOCAL" />
-      <updated>1782298257746</updated>
-    </task>
-    <task id="LOCAL-00014" summary="Graph converted to give distances in AU.">
-      <option name="closed" value="true" />
-      <created>1782397305933</created>
-      <option name="number" value="00014" />
-      <option name="presentableId" value="LOCAL-00014" />
-      <option name="project" value="LOCAL" />
-      <updated>1782397305933</updated>
-    </task>
-    <task id="LOCAL-00015" summary="Modified program to use object variables rather than passing everything back and forth through methods.">
-      <option name="closed" value="true" />
-      <created>1782811377974</created>
-      <option name="number" value="00015" />
-      <option name="presentableId" value="LOCAL-00015" />
-      <option name="project" value="LOCAL" />
-      <updated>1782811377974</updated>
-    </task>
-    <task id="LOCAL-00016" summary="Modified program to store and load simulations from database. Note that the database currently only stores one simulation at once.">
-      <option name="closed" value="true" />
-      <created>1782982513350</created>
-      <option name="number" value="00016" />
-      <option name="presentableId" value="LOCAL-00016" />
-      <option name="project" value="LOCAL" />
-      <updated>1782982513350</updated>
-    </task>
-    <task id="LOCAL-00017" summary="Added ability to store and load multiple simulations, as well as name simulations when they are created.">
-      <option name="closed" value="true" />
-      <created>1782997306420</created>
-      <option name="number" value="00017" />
-      <option name="presentableId" value="LOCAL-00017" />
-      <option name="project" value="LOCAL" />
-      <updated>1782997306420</updated>
-    </task>
-    <task id="LOCAL-00018" summary="Added ability for user to modify simulation size and update speed.">
-      <option name="closed" value="true" />
-      <created>1782999907657</created>
-      <option name="number" value="00018" />
-      <option name="presentableId" value="LOCAL-00018" />
-      <option name="project" value="LOCAL" />
-      <updated>1782999907657</updated>
-    </task>
-    <task id="LOCAL-00019" summary="Added window to Load System page displaying information about the selected simulation.">
-      <option name="closed" value="true" />
-      <created>1783004127226</created>
-      <option name="number" value="00019" />
-      <option name="presentableId" value="LOCAL-00019" />
-      <option name="project" value="LOCAL" />
-      <updated>1783004127226</updated>
-    </task>
-    <task id="LOCAL-00020" summary="Added the Binary Stars preset.">
-      <option name="closed" value="true" />
-      <created>1783326822248</created>
-      <option name="number" value="00020" />
-      <option name="presentableId" value="LOCAL-00020" />
-      <option name="project" value="LOCAL" />
-      <updated>1783326822248</updated>
-    </task>
-    <task id="LOCAL-00021" summary="Added an interface to modify the bodies in a simulation.">
-      <option name="closed" value="true" />
-      <created>1783343106554</created>
-      <option name="number" value="00021" />
-      <option name="presentableId" value="LOCAL-00021" />
-      <option name="project" value="LOCAL" />
-      <updated>1783343106554</updated>
-    </task>
-    <task id="LOCAL-00022" summary="Added ability to change position and velocity of the bodies.">
-      <option name="closed" value="true" />
-      <created>1783352380562</created>
-      <option name="number" value="00022" />
-      <option name="presentableId" value="LOCAL-00022" />
-      <option name="project" value="LOCAL" />
-      <updated>1783352380562</updated>
-    </task>
-    <task id="LOCAL-00023" summary="Modified data being shown in the edit screen to remove unnecessary precision.">
-      <option name="closed" value="true" />
-      <created>1783412646861</created>
-      <option name="number" value="00023" />
-      <option name="presentableId" value="LOCAL-00023" />
-      <option name="project" value="LOCAL" />
-      <updated>1783412646861</updated>
-    </task>
-    <task id="LOCAL-00024" summary="Added ability to customise pre-existing saves in the Load Simulation screen.">
-      <option name="closed" value="true" />
-      <created>1783429786210</created>
-      <option name="number" value="00024" />
-      <option name="presentableId" value="LOCAL-00024" />
-      <option name="project" value="LOCAL" />
-      <updated>1783429786210</updated>
-    </task>
-    <task id="LOCAL-00025" summary="Added display to the Load and Create pages showing an image of the simulation.">
-      <option name="closed" value="true" />
-      <created>1783436621241</created>
-      <option name="number" value="00025" />
-      <option name="presentableId" value="LOCAL-00025" />
-      <option name="project" value="LOCAL" />
-      <updated>1783436621241</updated>
-    </task>
-    <task id="LOCAL-00026" summary="Added ability to create new bodies.">
-      <option name="closed" value="true" />
-      <created>1783674097650</created>
-      <option name="number" value="00026" />
-      <option name="presentableId" value="LOCAL-00026" />
-      <option name="project" value="LOCAL" />
-      <updated>1783674097650</updated>
-    </task>
-    <task id="LOCAL-00027" summary="Added login system, and users can only access simulations they created.">
-      <option name="closed" value="true" />
-      <created>1784804014780</created>
-      <option name="number" value="00027" />
-      <option name="presentableId" value="LOCAL-00027" />
-      <option name="project" value="LOCAL" />
-      <updated>1784804014780</updated>
-    </task>
-    <task id="LOCAL-00028" summary="Added functional login and register system.">
-      <option name="closed" value="true" />
-      <created>1784808782763</created>
-      <option name="number" value="00028" />
-      <option name="presentableId" value="LOCAL-00028" />
-      <option name="project" value="LOCAL" />
-      <updated>1784808782763</updated>
+      <workItem from="1795527874169" duration="3591000" />
+      <workItem from="1795532497904" duration="4003000" />
+      <workItem from="1795701221560" duration="9385000" />
+      <workItem from="1796114942943" duration="12442000" />
     </task>
     <task id="LOCAL-00029" summary="Added functionality to focus view on body.">
       <option name="closed" value="true" />
@@ -473,8 +421,171 @@
       <option name="project" value="LOCAL" />
       <updated>1788864308278</updated>
     </task>
-    <option name="localTasksCounter" value="58" />
+    <task id="LOCAL-00058" summary="Test commit.">
+      <option name="closed" value="true" />
+      <created>1790671879807</created>
+      <option name="number" value="00058" />
+      <option name="presentableId" value="LOCAL-00058" />
+      <option name="project" value="LOCAL" />
+      <updated>1790671879807</updated>
+    </task>
+    <task id="LOCAL-00059" summary="Added planetary collision handling.">
+      <option name="closed" value="true" />
+      <created>1790673348597</created>
+      <option name="number" value="00059" />
+      <option name="presentableId" value="LOCAL-00059" />
+      <option name="project" value="LOCAL" />
+      <updated>1790673348597</updated>
+    </task>
+    <task id="LOCAL-00060" summary="Added and optimised request collision handling.">
+      <option name="closed" value="true" />
+      <created>1790685707068</created>
+      <option name="number" value="00060" />
+      <option name="presentableId" value="LOCAL-00060" />
+      <option name="project" value="LOCAL" />
+      <updated>1790685707068</updated>
+    </task>
+    <task id="LOCAL-00061" summary="Fixed bug where the end of the path lags behind the body.">
+      <option name="closed" value="true" />
+      <created>1790686895951</created>
+      <option name="number" value="00061" />
+      <option name="presentableId" value="LOCAL-00061" />
+      <option name="project" value="LOCAL" />
+      <updated>1790686895951</updated>
+    </task>
+    <task id="LOCAL-00062" summary="Removed the redundant execution token system.">
+      <option name="closed" value="true" />
+      <created>1790690385677</created>
+      <option name="number" value="00062" />
+      <option name="presentableId" value="LOCAL-00062" />
+      <option name="project" value="LOCAL" />
+      <updated>1790690385677</updated>
+    </task>
+    <task id="LOCAL-00063" summary="Added the full Madman's Halo system template. Also flipped the display system to draw the graph from the end of the display first.">
+      <option name="closed" value="true" />
+      <created>1791276404178</created>
+      <option name="number" value="00063" />
+      <option name="presentableId" value="LOCAL-00063" />
+      <option name="project" value="LOCAL" />
+      <updated>1791276404179</updated>
+    </task>
+    <task id="LOCAL-00064" summary="Fixed the calculation of non-significant bodies.">
+      <option name="closed" value="true" />
+      <created>1791283538946</created>
+      <option name="number" value="00064" />
+      <option name="presentableId" value="LOCAL-00064" />
+      <option name="project" value="LOCAL" />
+      <updated>1791283538946</updated>
+    </task>
+    <task id="LOCAL-00065" summary="Deployed functional system for tracking paths relative to a body.">
+      <option name="closed" value="true" />
+      <created>1791289496826</created>
+      <option name="number" value="00065" />
+      <option name="presentableId" value="LOCAL-00065" />
+      <option name="project" value="LOCAL" />
+      <updated>1791289496826</updated>
+    </task>
+    <task id="LOCAL-00066" summary="Cleaned up the path tracking system.">
+      <option name="closed" value="true" />
+      <created>1791291723939</created>
+      <option name="number" value="00066" />
+      <option name="presentableId" value="LOCAL-00066" />
+      <option name="project" value="LOCAL" />
+      <updated>1791291723939</updated>
+    </task>
+    <task id="LOCAL-00067" summary="Added a simplification system to the graph drawing.">
+      <option name="closed" value="true" />
+      <created>1792492448061</created>
+      <option name="number" value="00067" />
+      <option name="presentableId" value="LOCAL-00067" />
+      <option name="project" value="LOCAL" />
+      <updated>1792492448061</updated>
+    </task>
+    <task id="LOCAL-00068" summary="Graph display code optimised for fast display on long-running simulations. NOTE: Significantly increases code complexity.">
+      <option name="closed" value="true" />
+      <created>1792507959710</created>
+      <option name="number" value="00068" />
+      <option name="presentableId" value="LOCAL-00068" />
+      <option name="project" value="LOCAL" />
+      <updated>1792507959710</updated>
+    </task>
+    <task id="LOCAL-00069" summary="Cleaned up some of the generated methods, and disabled Madman's Halo template due to complexity.">
+      <option name="closed" value="true" />
+      <created>1795530731734</created>
+      <option name="number" value="00069" />
+      <option name="presentableId" value="LOCAL-00069" />
+      <option name="project" value="LOCAL" />
+      <updated>1795530731735</updated>
+    </task>
+    <task id="LOCAL-00070" summary="Initial modifications from the review.">
+      <option name="closed" value="true" />
+      <created>1795535521187</created>
+      <option name="number" value="00070" />
+      <option name="presentableId" value="LOCAL-00070" />
+      <option name="project" value="LOCAL" />
+      <updated>1795535521187</updated>
+    </task>
+    <task id="LOCAL-00071" summary="Modified the graph drawing system to improve speed and allow longer paths, and added setting for experimental templates.">
+      <option name="closed" value="true" />
+      <created>1795687459222</created>
+      <option name="number" value="00071" />
+      <option name="presentableId" value="LOCAL-00071" />
+      <option name="project" value="LOCAL" />
+      <updated>1795687459222</updated>
+    </task>
+    <task id="LOCAL-00072" summary="Removed some unused code, and the now-unnecessary old significant-bodies optimisation structure.">
+      <option name="closed" value="true" />
+      <created>1795692265426</created>
+      <option name="number" value="00072" />
+      <option name="presentableId" value="LOCAL-00072" />
+      <option name="project" value="LOCAL" />
+      <updated>1795692265426</updated>
+    </task>
+    <task id="LOCAL-00073" summary="Set the secret key to be randomly generated and DEBUG to off.">
+      <option name="closed" value="true" />
+      <created>1795703387336</created>
+      <option name="number" value="00073" />
+      <option name="presentableId" value="LOCAL-00073" />
+      <option name="project" value="LOCAL" />
+      <updated>1795703387337</updated>
+    </task>
+    <task id="LOCAL-00074" summary="Reworked the web pages to scale with the users screen.">
+      <option name="closed" value="true" />
+      <created>1796126458627</created>
+      <option name="number" value="00074" />
+      <option name="presentableId" value="LOCAL-00074" />
+      <option name="project" value="LOCAL" />
+      <updated>1796126458627</updated>
+    </task>
+    <task id="LOCAL-00075" summary="Refactored the planetarySimulationEngine class into multiple smaller classes.">
+      <option name="closed" value="true" />
+      <created>1796132297939</created>
+      <option name="number" value="00075" />
+      <option name="presentableId" value="LOCAL-00075" />
+      <option name="project" value="LOCAL" />
+      <updated>1796132297939</updated>
+    </task>
+    <task id="LOCAL-00076" summary="Implemented bug and efficiency fixes on the simulation classes.">
+      <option name="closed" value="true" />
+      <created>1796137917530</created>
+      <option name="number" value="00076" />
+      <option name="presentableId" value="LOCAL-00076" />
+      <option name="project" value="LOCAL" />
+      <updated>1796137917530</updated>
+    </task>
+    <task id="LOCAL-00077" summary="Improved handling of rollback history for efficiency.">
+      <option name="closed" value="true" />
+      <created>1796139127680</created>
+      <option name="number" value="00077" />
+      <option name="presentableId" value="LOCAL-00077" />
+      <option name="project" value="LOCAL" />
+      <updated>1796139127680</updated>
+    </task>
+    <option name="localTasksCounter" value="78" />
     <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
   </component>
   <component name="Vcs.Log.Tabs.Properties">
     <option name="TAB_STATES">
@@ -488,31 +599,31 @@
     </option>
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="Got AJAX partially working." />
-    <MESSAGE value="AJAX implementation of running the simulation fully implemented." />
-    <MESSAGE value="AJAX for switching focused body added." />
-    <MESSAGE value="Set the DEBUG state to False in preparation for hosting the site." />
-    <MESSAGE value="Extended AJAX." />
-    <MESSAGE value="Extended AJAX to work on reversing the simulation." />
-    <MESSAGE value="Standardised the UI design across the pages." />
-    <MESSAGE value="Added background customisation in Settings." />
-    <MESSAGE value="Added the ability to save a user's background preference in the database." />
-    <MESSAGE value="Added the Run Simulation form to the database." />
-    <MESSAGE value="Added AJAX to the rest of the forms." />
-    <MESSAGE value="Prepared for production." />
-    <MESSAGE value="Added requirements.txt." />
-    <MESSAGE value="Added system start in main.py." />
-    <MESSAGE value="Added migration support." />
-    <MESSAGE value="Attempted to change the database." />
-    <MESSAGE value="Reset back to working configuration." />
-    <MESSAGE value="Modified port." />
-    <MESSAGE value="Corrected directory pointing to static project." />
-    <MESSAGE value="Added Railway to the project's trusted domains." />
     <MESSAGE value="Attempting to expand trusted domains." />
     <MESSAGE value="Added colour settings into the Registration page." />
     <MESSAGE value="Added the user to the simulation saves." />
     <MESSAGE value="Re-enabled Debug to allow bug fixing." />
     <MESSAGE value="Corrected spelling mistake in run page." />
-    <option name="LAST_COMMIT_MESSAGE" value="Corrected spelling mistake in run page." />
+    <MESSAGE value="Test commit." />
+    <MESSAGE value="Added planetary collision handling." />
+    <MESSAGE value="Added and optimised request collision handling." />
+    <MESSAGE value="Fixed bug where the end of the path lags behind the body." />
+    <MESSAGE value="Removed the redundant execution token system." />
+    <MESSAGE value="Added the full Madman's Halo system template. Also flipped the display system to draw the graph from the end of the display first." />
+    <MESSAGE value="Fixed the calculation of non-significant bodies." />
+    <MESSAGE value="Deployed functional system for tracking paths relative to a body." />
+    <MESSAGE value="Cleaned up the path tracking system." />
+    <MESSAGE value="Added a simplification system to the graph drawing." />
+    <MESSAGE value="Graph display code optimised for fast display on long-running simulations. NOTE: Significantly increases code complexity." />
+    <MESSAGE value="Cleaned up some of the generated methods, and disabled Madman's Halo template due to complexity." />
+    <MESSAGE value="Initial modifications from the review." />
+    <MESSAGE value="Modified the graph drawing system to improve speed and allow longer paths, and added setting for experimental templates." />
+    <MESSAGE value="Removed some unused code, and the now-unnecessary old significant-bodies optimisation structure." />
+    <MESSAGE value="Set the secret key to be randomly generated and DEBUG to off." />
+    <MESSAGE value="Reworked the web pages to scale with the users screen." />
+    <MESSAGE value="Refactored the planetarySimulationEngine class into multiple smaller classes." />
+    <MESSAGE value="Implemented bug and efficiency fixes on the simulation classes." />
+    <MESSAGE value="Improved handling of rollback history for efficiency." />
+    <option name="LAST_COMMIT_MESSAGE" value="Improved handling of rollback history for efficiency." />
   </component>
 </project>

@@ -1,490 +1,575 @@
+import copy
+
+from django.contrib.auth import authenticate, login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.contrib.auth import authenticate, login
-from django.http import JsonResponse
-from django.shortcuts import render, redirect
-from numpy.f2py.auxfuncs import throw_error
+from django.core.cache import cache
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_POST
 
-from .forms import SimulationNameForm, BodyDetailsForm, LoginForm, RegisterForm
-import matplotlib.colors as mcolors
+from PlanetaryOrbitSimulator.simulation import (
+    AU_METERS,
+    COLOUR,
+    MASS,
+    NAME,
+    POS,
+    RADIUS,
+    SECONDS_PER_DAY,
+    VEL,
+    PlanetarySimulationEngine,
+    getAvailableTemplates,
+)
+from .forms import BodyDetailsForm, LoginForm, RegisterForm, SimulationNameForm
 from .models import StoredSimulation, UserProfile
 
-from PlanetaryOrbitSimulator.twobodytesting import PlanetarySimulationEngine
+AU_KM = AU_METERS / 1000
+GRAPH_STYLES = (
+    ("Dark Background", "black", "white"),
+    ("Light Background", "white", "black"),
+    ("Transparent Background", "none", "white"),
+)
+SIMULATION_FIELDS = (
+    "simulationTime",
+    "simulationSize",
+    "focusBody",
+    "listOfBodies",
+    "bodyPoints",
+    "ticksPerStorageUpdate",
+    "ticksPerPageUpdate",
+    "secondsPerSimulationTick",
+)
+
+
+def _roundSigFigs(number, sigFigs):
+    return float(f"{number:.{sigFigs}g}")
+
+
+def _formatFormErrors(form):
+    messages = []
+    for field, errs in form.errors.items():
+        prefix = "" if field == "__all__" else f"{field}: "
+        messages.append(f"{prefix}{'; '.join(str(e) for e in errs)}")
+    return " | ".join(messages) or "Invalid form data"
+
+
+def _loadPreferencesIntoSession(request, user):
+    profile, _ = UserProfile.objects.get_or_create(user=user)
+    request.session["backgroundStyle"] = profile.backgroundStylePreference
+    request.session["axisStyle"] = profile.axisStylePreference
+    request.session["showExperimentalTemplates"] = profile.showExperimentalTemplates
+    return profile
+
+
+def _getStylePreferences(request):
+    if "backgroundStyle" not in request.session or "axisStyle" not in request.session:
+        _loadPreferencesIntoSession(request, request.user)
+    return request.session["backgroundStyle"], request.session["axisStyle"]
+
+
+def _getShowExperimentalTemplates(request):
+    if "showExperimentalTemplates" not in request.session:
+        _loadPreferencesIntoSession(request, request.user)
+    return bool(request.session["showExperimentalTemplates"])
+
+
+def _copySimulationFields(target, source):
+    for field in SIMULATION_FIELDS:
+        setattr(target, field, getattr(source, field))
+    return target
+
+
+def _imageCacheKey(user):
+    return f"sim_image:{user.pk}"
+
+
+def _engineCacheKey(user):
+    return f"sim_engine:{user.pk}"
+
+
+def _historyCacheKey(user):
+    return f"sim_history:{user.pk}"
+
+
+def _cacheEngineState(user, engine, historyDirty=True):
+    shell = copy.copy(engine)
+    shell._history = None
+    cache.set(_engineCacheKey(user), shell, timeout=3600)
+    if historyDirty:
+        cache.set(_historyCacheKey(user), engine.history, timeout=3600)
+
+
+def _getCachedEngine(user):
+    engineKey = _engineCacheKey(user)
+    historyKey = _historyCacheKey(user)
+    cached = cache.get_many([engineKey, historyKey])
+    engine = cached.get(engineKey)
+    history = cached.get(historyKey)
+    if engine is not None and history is not None:
+        engine._history = history
+        return engine
+    return None
+
+
+def _renderAndCacheGraph(request, engine):
+    bgStyle, axisStyle = _getStylePreferences(request)
+    pngBytes = engine.renderGraphBytes(bgStyle, axisStyle)
+    cache.set(_imageCacheKey(request.user), pngBytes, timeout=3600)
+    return pngBytes
+
+
+def _getActiveEngine(request):
+    engine = _getCachedEngine(request.user)
+    if engine is not None:
+        return engine
+    simId = request.session.get("selectedSimulationId")
+    if simId is not None:
+        storedSim = StoredSimulation.objects.filter(pk=simId, user=request.user).first()
+        if storedSim is not None:
+            engine = _copySimulationFields(PlanetarySimulationEngine(), storedSim)
+            engine.simulationName = storedSim.name
+            engine.updateFocusPoint()
+            _cacheEngineState(request.user, engine, historyDirty=True)
+            return engine
+    return None
+
+
+def _persistEngineToDb(request, engine):
+    simId = request.session.get("selectedSimulationId")
+    storedSim = None
+    if simId is not None:
+        storedSim = StoredSimulation.objects.filter(pk=simId, user=request.user).first()
+    if storedSim is None:
+        storedSim = StoredSimulation(user=request.user)
+    _copySimulationFields(storedSim, engine)
+    storedSim.name = engine.simulationName or "Untitled Simulation"
+    storedSim.save()
+    request.session["selectedSimulationId"] = storedSim.pk
+    return storedSim
+
+
+def _persistEngineMetadataToDb(request, engine):
+    simId = request.session.get("selectedSimulationId")
+    if simId is not None:
+        storedSim = StoredSimulation.objects.filter(pk=simId, user=request.user).first()
+        if storedSim is not None:
+            storedSim.name = engine.simulationName or "Untitled Simulation"
+            storedSim.simulationSize = engine.simulationSize
+            storedSim.focusBody = engine.focusBody
+            storedSim.ticksPerPageUpdate = engine.ticksPerPageUpdate
+            storedSim.save(update_fields=["name", "simulationSize", "focusBody", "ticksPerPageUpdate"])
+            return storedSim
+    return _persistEngineToDb(request, engine)
+
+
+def _saveSessionState(request, engine, saveToDb=False, drawGraph=True, historyDirty=True, metadataOnlyDb=False):
+    if drawGraph:
+        _renderAndCacheGraph(request, engine)
+    _cacheEngineState(request.user, engine, historyDirty=historyDirty)
+    if saveToDb:
+        if metadataOnlyDb:
+            _persistEngineMetadataToDb(request, engine)
+        else:
+            _persistEngineToDb(request, engine)
+
+
+def _getBodyChoices(engine, noneLabel="None", excludeIndex=None):
+    return [(-1, noneLabel)] + [
+        (i, b[NAME]) for i, b in enumerate(engine.listOfBodies) if i != excludeIndex
+    ]
+
+
+def _getDisplayMetrics(sim):
+    dtRatio = sim.secondsPerSimulationTick / SECONDS_PER_DAY
+    return {
+        "daysElapsed": round(sim.simulationTime * dtRatio, 2),
+        "daysPerTick": round(sim.ticksPerPageUpdate * dtRatio, 2),
+        "simulationSizeKM": f"{round(sim.simulationSize * AU_KM):,}",
+        "simulationSizeAU": round(sim.simulationSize, 3),
+    }
+
+
+def _buildSimulationForm(simulationName, engine, includeFocusBody=False):
+    initial = {
+        "simulationName": simulationName,
+        "simulationSize": engine.simulationSize,
+        "simulationTimePerUpdate": (engine.ticksPerPageUpdate * engine.secondsPerSimulationTick) / SECONDS_PER_DAY,
+    }
+    bodyChoices = None
+    if includeFocusBody:
+        bodyChoices = _getBodyChoices(engine)
+        initial["focusedBody"] = engine.focusBody
+    return SimulationNameForm(None, initial=initial, body_choices=bodyChoices)
+
+
+def _stepSimulationEngine(engine, reverseSimulation=0, dontRunSimulation=0):
+    if dontRunSimulation != 0:
+        return "No"
+    if reverseSimulation == 0:
+        engine.runSimulation(engine.ticksPerPageUpdate + engine.simulationTime)
+        return "No"
+    if engine.simulationTime > 0:
+        engine.rollbackSimulation()
+    return "Yes"
+
 
 def homePage(request):
-    # Backend for the homepage
-    user = request.user
-    context = {"user": user}
-    return render(request, "HomePage.html", context)
+    return render(request, "HomePage.html")
+
 
 @login_required(login_url="/login/")
-def settingsPage(request, styleIndex = -1):
-    # Backend for the Settings page
-    user = request.user
-    styleBackgroundColours = ["black", "white", "none"]
-    styleAxisColours = ["white", "black", "white"]
-    styleDisplayNames = ["Dark Background", "Light Background", "Transparent Background"]
+def simulationImage(request):
+    pngBytes = cache.get(_imageCacheKey(request.user))
+    if pngBytes is None:
+        engine = _getActiveEngine(request)
+        if engine is None:
+            return HttpResponse(status=404)
+        pngBytes = _renderAndCacheGraph(request, engine)
+    response = HttpResponse(pngBytes, content_type="image/png")
+    response["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    return response
 
-    if styleIndex == -1:
-        # Note index of style chosen for the page
-        styleIndex = styleBackgroundColours.index(request.session["backgroundStyle"])
-    else:
-        # If the page has chosen a style update the saved style
-        request.session["backgroundStyle"] = styleBackgroundColours[styleIndex]
-        request.session["axisStyle"] = styleAxisColours[styleIndex]
 
-        profile = UserProfile.objects.get(user=user)
-        profile.backgroundStylePreference = styleBackgroundColours[styleIndex]
-        profile.axisStylePreference = styleAxisColours[styleIndex]
-        profile.save()
+@login_required(login_url="/login/")
+def settingsPage(request):
+    bgColours = [bg for _, bg, _ in GRAPH_STYLES]
+    if request.method == "POST":
+        profile = None
+        dirty = False
+        try:
+            styleIndex = int(request.POST.get("styleIndex", -1))
+        except (TypeError, ValueError):
+            styleIndex = -1
+        if 0 <= styleIndex < len(GRAPH_STYLES):
+            _, bg, axis = GRAPH_STYLES[styleIndex]
+            request.session["backgroundStyle"] = bg
+            request.session["axisStyle"] = axis
+            profile, _ = UserProfile.objects.get_or_create(user=request.user)
+            profile.backgroundStylePreference = bg
+            profile.axisStylePreference = axis
+            dirty = True
 
-    context = {"graphStyles": styleDisplayNames, "styleIndex": styleIndex}
-    return render(request, "SettingsPage.html", context)
+        if "showExperimentalTemplates" in request.POST:
+            rawVal = request.POST.get("showExperimentalTemplates", "").strip().lower()
+            if rawVal in ("1", "true", "0", "false"):
+                enabled = rawVal in ("1", "true")
+                if profile is None:
+                    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+                profile.showExperimentalTemplates = enabled
+                request.session["showExperimentalTemplates"] = enabled
+                dirty = True
+
+        if dirty:
+            profile.save()
+
+        return redirect("/settings/")
+
+    bgStyle, _ = _getStylePreferences(request)
+    styleIndex = bgColours.index(bgStyle) if bgStyle in bgColours else 0
+    return render(request, "SettingsPage.html", {
+        "graphStyles": [label for label, _, _ in GRAPH_STYLES],
+        "styleIndex": styleIndex,
+        "showExperimentalTemplates": _getShowExperimentalTemplates(request),
+    })
+
 
 def loginPage(request):
     form = LoginForm(request.POST or None)
-    if form.is_valid():
-        if User.objects.filter(username=form.cleaned_data["username"]).exists():
-            user = authenticate(username = form.cleaned_data["username"], password =
-                form.cleaned_data["password"])
-            if user is not None:
-                login(request, user)
+    if request.method == "POST" and form.is_valid():
+        user = authenticate(
+            request,
+            username=form.cleaned_data["username"],
+            password=form.cleaned_data["password"],
+        )
+        if user is not None:
+            login(request, user)
+            _loadPreferencesIntoSession(request, user)
+            return redirect("/")
+        form.add_error(None, "Invalid username or password.")
+    return render(request, "LoginPage.html", {"loginForm": form})
 
-                # Get preferred style colour
-                try:
-                    profile = UserProfile.objects.get(user=user)
-                except UserProfile.DoesNotExist:
-                    profile = UserProfile(user=user)
-                    profile.save()
-                request.session["backgroundStyle"] = profile.backgroundStylePreference
-                request.session["axisStyle"] = profile.axisStylePreference
-
-                return redirect("/")
-    return render(request, "LoginPage.html",
-                  {"loginForm": form, "currentUser": request.user})
 
 def registerPage(request):
     form = RegisterForm(request.POST or None)
-    if form.is_valid():
-        if not User.objects.filter(username=form.cleaned_data["username"]).exists():
-            if form.cleaned_data["password"] == form.cleaned_data["passwordRepeated"]:
-                user = User.objects.create_user(username=form.cleaned_data["username"],
-                                                password=form.cleaned_data["password"])
-                user.save()
-                login(request, user)
+    if request.method == "POST" and form.is_valid():
+        user = User.objects.create_user(
+            username=form.cleaned_data["username"],
+            password=form.cleaned_data["password"],
+        )
+        login(request, user)
+        _loadPreferencesIntoSession(request, user)
+        return redirect("/")
+    return render(request, "RegisterPage.html", {"registerForm": form})
 
-                # Get preferred style colour
-                try:
-                    profile = UserProfile.objects.get(user=user)
-                except UserProfile.DoesNotExist:
-                    profile = UserProfile(user=user)
-                    profile.save()
-                request.session["backgroundStyle"] = profile.backgroundStylePreference
-                request.session["axisStyle"] = profile.axisStylePreference
-
-    return render(request, "RegisterPage.html",
-                  {"registerForm": form, "currentUser": request.user})
 
 @login_required(login_url="/login/")
-def createPage(request, templateIndex = 0):
-    # Backend for the Create New System page
-    user = request.user
-    request.session["templateIndex"] = templateIndex
-    templatesList = ["Inner Solar System", "Galilean Moons of Jupiter", "Ascendia Primary Star", "Binary Stars", "Single Star"]
+def createPage(request, templateIndex=0):
+    showExperimental = _getShowExperimentalTemplates(request)
+    availableTemplates = getAvailableTemplates(includeExperimental=showExperimental)
+    availableIds = {tpl["id"] for tpl in availableTemplates}
+    if availableTemplates and templateIndex not in availableIds:
+        fallbackId = 0 if 0 in availableIds else availableTemplates[0]["id"]
+        return redirect("/create/" if fallbackId == 0 else f"/create/{fallbackId}/")
 
-    # Load a Planetary Simulation Engine for accessing parameters
-    simulationEngine = PlanetarySimulationEngine()
-    simulationEngine.loadTemplates(templateIndex)
-    simulationTimePerTick = simulationEngine.ticksPerPageUpdate * simulationEngine.secondsPerSimulationTick
-    simulationTimePerTick = simulationTimePerTick / 86400 # Give the time per tick in days, not seconds
+    engine = PlanetarySimulationEngine()
+    engine.loadTemplates(templateIndex)
 
-    # Get details of new simulation from user with a form
-    simulationDefaultValues = {"simulationName": simulationEngine.simulationName,
-                               "simulationSize": simulationEngine.simulationSize,
-                               "simulationTimePerUpdate": simulationTimePerTick,}
-    form = SimulationNameForm(request.POST or None, initial=simulationDefaultValues)
+    form = _buildSimulationForm(engine.simulationName, engine)
+    request.session.pop("selectedSimulationId", None)
+    _saveSessionState(request, engine, saveToDb=False, drawGraph=True, historyDirty=True)
 
-    simulationEngine.drawGraph(user, request.session["backgroundStyle"], request.session["axisStyle"])
-    request.session["simulationEngine"] = simulationEngine
+    return render(request, "NewSystemPage.html", {
+        "templatesList": availableTemplates,
+        "templateIndex": templateIndex,
+        "form": form,
+    })
 
-    # Wipe this field to stop previous simulation conflicts
-    if "selectedSimulation" in request.session:
-        del request.session["selectedSimulation"]
-
-    context = {"templatesList": templatesList, "templateIndex": templateIndex, "form": form, "user": user}
-
-    return render(request, "NewSystemPage.html", context)
 
 @login_required(login_url="/login/")
-def loadingPage(request, saveIndex = 0):
-    # Backend for the Load Existing System page
-    user = request.user
-    if "templateIndex" not in request.session:
-        # Test if index can be loaded - if not, set it to default
-        request.session["templateIndex"] = 0
+def loadingPage(request, saveIndex=0):
+    allSimulations = list(StoredSimulation.objects.filter(user=request.user).order_by("pk"))
+    if not allSimulations or not (0 <= saveIndex < len(allSimulations)):
+        return redirect("/")
 
-    try:
-        # Try loading stored simulations
-        allSimulations = StoredSimulation.objects.filter(user=user)
-        allSimulations.order_by("pk")
-        selectedSimulation = allSimulations[saveIndex]
-        if allSimulations == []:
-            raise IndexError
-        request.session["selectedSimulation"] = selectedSimulation
+    selectedSimulation = allSimulations[saveIndex]
+    request.session["selectedSimulationId"] = selectedSimulation.pk
 
-        simulationEngine, setTicks = loadSimulationEngine(request, selectedSimulation, True)
+    engine = _copySimulationFields(PlanetarySimulationEngine(), selectedSimulation)
+    engine.simulationName = selectedSimulation.name
+    engine.updateFocusPoint()
+    infoForm = _buildSimulationForm(selectedSimulation.name, engine)
 
-        selectedSimulation, simulationEngine, infoForm = makeSimulationForm(request, selectedSimulation,
-                                                                            simulationEngine)
+    _saveSessionState(request, engine, saveToDb=False, drawGraph=True, historyDirty=True)
 
-        simulationEngine.drawGraph(user, request.session["backgroundStyle"], request.session["axisStyle"])
-        request.session["simulationEngine"] = simulationEngine
+    return render(request, "LoadSystemPage.html", {
+        "allSimulations": allSimulations,
+        "saveIndex": saveIndex,
+        "name": selectedSimulation.name,
+        "infoForm": infoForm,
+        **_getDisplayMetrics(engine),
+    })
 
-        # Create variables for display in information box
-        daysElapsed = round((selectedSimulation.simulationTime / 86400) *
-                            selectedSimulation.secondsPerSimulationTick, 2)  # Simulation time in days
-        daysPerTick = round(
-            (selectedSimulation.ticksPerPageUpdate / 86400) * selectedSimulation.secondsPerSimulationTick, 2)
-        statedSimulationSize = round(
-            selectedSimulation.simulationSize * 1.495979e8)  # Simulation diameter in kilometers
-        fStatedSimulationSize = f"{statedSimulationSize:,}"  # Adds commas to the distance number
-        AUStatedSimulationSize = round(selectedSimulation.simulationSize,
-                                       3)  # Calculates simulation diameter in Astronomical Units to 3DP
-        context = {"allSimulations": allSimulations, "saveIndex": saveIndex, "name": selectedSimulation.name,
-                   "daysElapsed": daysElapsed, "daysPerTick": daysPerTick, "simulationSizeKM": fStatedSimulationSize,
-                   "simulationSizeAU": AUStatedSimulationSize, "infoForm": infoForm, "user": user}
-    except:
-        # If stored simulations can't be found, return to home page
-        context = {"user": user}
-        return render(request, "HomePage.html", context)
-
-    return render(request, "LoadSystemPage.html", context)
-
-def makeSimulationForm(request, storedSim, simulationEngine):
-    simulationDefaultValues = {"simulationName": storedSim.name,
-                               "simulationSize": simulationEngine.simulationSize,
-                               "simulationTimePerUpdate": simulationEngine.ticksPerPageUpdate /
-                                                          (86400 / simulationEngine.secondsPerSimulationTick), }
-    infoForm = SimulationNameForm(request.POST or None,
-                                  initial=simulationDefaultValues)  # Allow configuring information
-
-    return storedSim, simulationEngine, infoForm
 
 @login_required(login_url="/login/")
-def editSimulationPage(request, selectedBody = 0):
-    # For editing the simulation
-    user = request.user
-    # Load/create a database entry of the simulation
-    storedSim, existingSimLoaded = loadSimulationEntry(request)
+def editSimulationPage(request, selectedBody=0):
+    engine = _getActiveEngine(request)
+    if engine is None:
+        return redirect("/create/")
 
-    # Load a PlanetarySimulationEngine() object (either from session/database or new from template)
-    simulationEngine, setTicks = loadSimulationEngine(request, storedSim)
+    numBodies = len(engine.listOfBodies)
+    selectedBody = max(0, min(selectedBody, numBodies))
 
-    #Generate useful context variables
-    AU = 1.495979e11
-    if selectedBody == len(simulationEngine.listOfBodies):
-        bodyDisplayDetails = {"bodyMass": 0,
-                              "bodyColour": "White",
-                              "bodyName": "Add New Body",
-                              "bodyRadius": 0,
-                              "bodyXPosition": 0,
-                              "bodyYPosition": 0,
-                              "bodyXSpeed": 0,
-                              "bodyYSpeed": 0, }
+    bodyChoices = _getBodyChoices(engine, "None (Static Grid)", excludeIndex=selectedBody)
+    if selectedBody == numBodies:
+        bodyDetails = {
+            "bodyMass": 0,
+            "bodyColour": "White",
+            "bodyName": "Add New Body",
+            "bodyRadius": 0,
+            "bodyReference": -1,
+            "bodyXPosition": 0,
+            "bodyYPosition": 0,
+            "bodyXSpeed": 0,
+            "bodyYSpeed": 0,
+        }
+        engine.focusBody = -1
     else:
-        # Round unnecessary precision before displaying to the user
-        bodyDisplayDetails = {"bodyMass": roundToSignificantFigures(
-                                  simulationEngine.listOfBodies[selectedBody][2],4),
-                              "bodyColour": simulationEngine.listOfBodies[selectedBody][4][0],
-                              "bodyName": simulationEngine.listOfBodies[selectedBody][5],
-                              "bodyRadius": round(simulationEngine.listOfBodies[selectedBody][3]/1000,3),
-                              "bodyXPosition": roundToSignificantFigures(
-                                  simulationEngine.listOfBodies[selectedBody][0][0]/AU,6),
-                              "bodyYPosition": roundToSignificantFigures(
-                                  simulationEngine.listOfBodies[selectedBody][0][1]/AU,6),
-                              "bodyXSpeed": round(simulationEngine.listOfBodies[selectedBody][1][0]/1000,3),
-                              "bodyYSpeed": round(simulationEngine.listOfBodies[selectedBody][1][1]/1000,3),}
-    detailsForm = BodyDetailsForm(request.POST or None, initial=bodyDisplayDetails)
+        body = engine.listOfBodies[selectedBody]
+        colour = body[COLOUR][0] if isinstance(body[COLOUR], list) else body[COLOUR]
+        bodyDetails = {
+            "bodyMass": _roundSigFigs(body[MASS], 4),
+            "bodyColour": colour,
+            "bodyName": body[NAME],
+            "bodyRadius": round(body[RADIUS] / 1000, 3),
+            "bodyReference": engine.getBodyReference(selectedBody),
+            "bodyXPosition": _roundSigFigs(body[POS][0] / AU_METERS, 6),
+            "bodyYPosition": _roundSigFigs(body[POS][1] / AU_METERS, 6),
+            "bodyXSpeed": round(body[VEL][0] / 1000, 3),
+            "bodyYSpeed": round(body[VEL][1] / 1000, 3),
+        }
+        engine.focusBody = selectedBody
 
-    # Focus the screen on the selected body
-    if selectedBody < len(simulationEngine.listOfBodies):
-        simulationEngine.focusBody = selectedBody
-    else:
-        simulationEngine.focusBody = -1
+    detailsForm = BodyDetailsForm(initial=bodyDetails, body_choices=bodyChoices)
+    _saveSessionState(request, engine, saveToDb=False, drawGraph=True, historyDirty=False)
 
-    # Display graph and save any edits
-    simulationEngine.drawGraph(user, request.session["backgroundStyle"], request.session["axisStyle"])
-    request.session["simulationEngine"] = simulationEngine
-    storedSim = loadValues(storedSim, simulationEngine)
-    storedSim.save()
+    return render(request, "editSystemPage.html", {
+        **_getDisplayMetrics(engine),
+        "selectedBody": selectedBody,
+        "nextBody": min(selectedBody + 1, numBodies),
+        "lastBody": max(selectedBody - 1, 0),
+        "detailsForm": detailsForm,
+        "simulationName": engine.simulationName,
+        "focusBodyName": engine.focusBodyName,
+    })
 
-    # Calculate values for display
-    daysElapsed = round((simulationEngine.simulationTime / 86400) *
-                        simulationEngine.secondsPerSimulationTick,2)  # Simulation time in days
-    daysPerTick = round((simulationEngine.ticksPerPageUpdate / 86400) *
-                        simulationEngine.secondsPerSimulationTick, 2)
-    statedSimulationSize = round(simulationEngine.simulationSize * 1.495979e8)  # Simulation diameter in kilometers
-    fStatedSimulationSize = f"{statedSimulationSize:,}"  # Adds commas to the number
-    AUStatedSimulationSize = round(simulationEngine.simulationSize,3)  # Calculates simulation diameter in Astronomical Units to 3DP
-
-    # Calculate next and previous bodies
-    if selectedBody >= len(simulationEngine.listOfBodies):
-        nextBody = selectedBody
-        lastBody = selectedBody - 1
-    elif selectedBody <= 0:
-        nextBody = selectedBody + 1
-        lastBody = selectedBody
-    else:
-        nextBody = selectedBody + 1
-        lastBody = selectedBody - 1
-
-    # Package context for page
-    context = {"simulationSizeKM": fStatedSimulationSize, "simulationSizeAU": AUStatedSimulationSize,
-               "daysElapsed": daysElapsed, "daysPerTick": daysPerTick, "selectedBody": selectedBody,
-               "nextBody": nextBody, "lastBody": lastBody, "detailsForm": detailsForm,
-               "simulationName": storedSim.name, "focusBodyName": simulationEngine.focusBodyName,
-               "user": user}
-
-    return render(request, "editSystemPage.html", context)
-
-
-def roundToSignificantFigures(number, significiantFigures):
-    # Modified version of a function from IDiTect.com
-    # Article at: https://www.iditect.com/faq/python/how-to-round-a-number-to-significant-figures-in-python.html
-    formattedNumber = "{:.{}g}".format(number, significiantFigures)
-    # Convert the formatted string back to a floating-point number
-    roundedNumber = float(formattedNumber)
-    return roundedNumber
-
-# Here starts methods used for runSimulation()
-
-def loadValues(objectToLoad, objectLoadFrom):
-    # Copy simulation values to or from database
-    objectToLoad.simulationTime = objectLoadFrom.simulationTime
-    objectToLoad.simulationSize = objectLoadFrom.simulationSize
-    objectToLoad.listOfBodies = objectLoadFrom.listOfBodies
-    objectToLoad.bodyPoints = objectLoadFrom.bodyPoints
-    objectToLoad.ticksPerStorageUpdate = objectLoadFrom.ticksPerStorageUpdate
-    objectToLoad.ticksPerPageUpdate = objectLoadFrom.ticksPerPageUpdate
-    objectToLoad.secondsPerSimulationTick = objectLoadFrom.secondsPerSimulationTick
-
-    return objectToLoad
-
-def loadSimulationEntry(request):
-    user = request.user
-    #Load an entry from the simulation
-    if "selectedSimulation" in request.session:
-        # Use existing save if found
-        existingSimLoaded = True
-    elif "simulationEngine" in request.session:
-        # If not, create new save
-        request.session["selectedSimulation"] = StoredSimulation(name=request.session["simulationEngine"].simulationName, user=user)
-        existingSimLoaded = False
-    else:
-        # If no name for new save, use placeholder
-        request.session["selectedSimulation"] = StoredSimulation(name="No name found")
-        existingSimLoaded = False
-    # Load save
-    storedSim = request.session["selectedSimulation"]
-    return storedSim, existingSimLoaded
-
-def loadSimulationEngine(request, storedSim, forceLoad=False):
-    # Create a PlanetarySimulationEngine() object
-    if "simulationEngine" in request.session and not forceLoad:
-        # Load variables from session if they exist
-        simulationEngine = request.session["simulationEngine"]
-        setTicks = simulationEngine.ticksPerPageUpdate + simulationEngine.simulationTime
-    else:
-        # If variables not found in session, load from the database instead
-        simulationEngine = PlanetarySimulationEngine()
-        simulationEngine = loadValues(simulationEngine, storedSim)
-        setTicks = simulationEngine.ticksPerPageUpdate + simulationEngine.simulationTime
-    return simulationEngine, setTicks
-
-def runSimulationTick(request, simulationEngine, storedSim, reverseSimulation, dontRunSimulation, setTicks):
-    user = request.user
-    if reverseSimulation == 0 and dontRunSimulation == 0:
-        # Run instance of the simulation if not initially loaded
-        simulationEngine.runSimulation(user, request.session["backgroundStyle"], request.session["axisStyle"], setTicks)
-        isSimulationInReverse = "No"
-    elif dontRunSimulation == 0:
-        # Run simulation in reverse if set to (but not before the start of the simulation)
-        if simulationEngine.simulationTime > 0:
-            simulationEngine.rollbackSimulation(user, request.session["backgroundStyle"], request.session["axisStyle"])
-        isSimulationInReverse = "Yes"
-    else:
-        # If simulation just being loaded, only draw graph
-        simulationEngine.drawGraph(user, request.session["backgroundStyle"], request.session["axisStyle"])
-        isSimulationInReverse = "No" # Text description for display
-
-    # Store updated simulation in session variable
-    request.session["simulationEngine"] = simulationEngine
-
-    # Update database entry for simulation
-    storedSim = loadValues(storedSim, simulationEngine)
-    storedSim.user = user
-    storedSim.save()
-
-    return storedSim, simulationEngine, isSimulationInReverse
-
-# The backend main loop for running the simulation - runs on every simulation page refresh
-@login_required(login_url="/login/")
-def runSimulation(request, dontRunSimulation = 0, reverseSimulation = 0):
-    # Load/create a database entry of the simulation
-    storedSim, existingSimLoaded = loadSimulationEntry(request)
-
-    # Load a PlanetarySimulationEngine() object (either from session/database or new from template)
-    simulationEngine, setTicks = loadSimulationEngine(request, storedSim)
-
-    storedSim, simulationEngine, infoForm = makeSimulationForm(request, storedSim, simulationEngine)
-
-    storedSim, simulationEngine, isSimulationInReverse, = (
-        runSimulationTick(request, simulationEngine, storedSim, reverseSimulation, dontRunSimulation, setTicks))
-
-    # Calculate values for display
-    daysElapsed = round((simulationEngine.simulationTime/86400)*simulationEngine.secondsPerSimulationTick, 2) # Simulation time in days
-    daysPerTick = round((simulationEngine.ticksPerPageUpdate/86400)*simulationEngine.secondsPerSimulationTick, 2)
-    statedSimulationSize = round(simulationEngine.simulationSize*1.495979e8) # Simulation diameter in kilometers
-    fStatedSimulationSize = f"{statedSimulationSize:,}" #Adds commas to the number
-    AUStatedSimulationSize = round(simulationEngine.simulationSize,3) # Calculates simulation diameter in Astronomical Units to 3DP
-
-    # Package context for page
-    context = {"simulationSizeKM": fStatedSimulationSize, "simulationSizeAU": AUStatedSimulationSize,
-               "daysElapsed": daysElapsed, "daysPerTick": daysPerTick, "isSimulationInReverse": isSimulationInReverse,
-               "simulationName": storedSim.name, "focusBodyName": simulationEngine.focusBodyName,
-               "infoForm": infoForm,}
-
-    constructedResponse = render(request, "RunSimulationPage.html", context)
-    return constructedResponse
 
 @login_required(login_url="/login/")
-def stopSimulation(request, reverseSimulation):
-    # Load/create a database entry of the simulation
-    storedSim, existingSimLoaded = loadSimulationEntry(request)
+def runSimulation(request, dontRunSimulation=0):
+    engine = _getActiveEngine(request)
+    if engine is None:
+        return redirect("/create/")
 
-    # Load a PlanetarySimulationEngine() object (either from session/database or new from template)
-    simulationEngine, setTicks = loadSimulationEngine(request, storedSim)
+    isReverse = _stepSimulationEngine(engine, reverseSimulation=0, dontRunSimulation=dontRunSimulation)
+    isNewSave = request.session.get("selectedSimulationId") is None
+    _saveSessionState(
+        request,
+        engine,
+        saveToDb=isNewSave,
+        drawGraph=True,
+        historyDirty=(dontRunSimulation == 0),
+    )
+    infoForm = _buildSimulationForm(engine.simulationName, engine, includeFocusBody=True)
 
-    runSimulationTick(request, simulationEngine, storedSim, 0, 1, setTicks)
+    return render(request, "RunSimulationPage.html", {
+        **_getDisplayMetrics(engine),
+        "isSimulationInReverse": isReverse,
+        "simulationName": engine.simulationName,
+        "focusBodyName": engine.focusBodyName,
+        "infoForm": infoForm,
+    })
 
-    context = {"reverseSimulation": reverseSimulation}
-    return render(request, "stopSimulationPage.html", context)
 
-def updateSimulationImage(request, reverseSimulation = 0):
-    user = request.user
-    # Load/create a database entry of the simulation
-    storedSim, existingSimLoaded = loadSimulationEntry(request)
+@login_required(login_url="/login/")
+@require_POST
+def updateSimulationImage(request, reverseSimulation=0):
+    engine = _getActiveEngine(request)
+    if engine is None:
+        return JsonResponse({"error": "No active simulation"}, status=400)
 
-    # Load a PlanetarySimulationEngine() object (either from session/database or new from template)
-    simulationEngine, setTicks = loadSimulationEngine(request, storedSim)
+    isReverse = _stepSimulationEngine(engine, reverseSimulation=reverseSimulation, dontRunSimulation=0)
+    _saveSessionState(request, engine, saveToDb=False, drawGraph=True, historyDirty=True)
 
-    storedSim, simulationEngine, isSimulationInReverse = (
-        runSimulationTick(request, simulationEngine, storedSim, reverseSimulation, 0, setTicks))
+    return JsonResponse({
+        "daysElapsed": _getDisplayMetrics(engine)["daysElapsed"],
+        "isSimulationInReverse": isReverse,
+        "focusBody": engine.focusBody,
+        "focusBodyName": engine.focusBodyName,
+        "focusChoices": _getBodyChoices(engine),
+    })
 
-    daysElapsed = round((simulationEngine.simulationTime / 86400) * simulationEngine.secondsPerSimulationTick, 2)  # Simulation time in days
-    constructedResponse = JsonResponse({"daysElapsed": daysElapsed, "isSimulationInReverse": isSimulationInReverse})
-    return constructedResponse
 
+@login_required(login_url="/login/")
+@require_POST
+def saveSimulation(request):
+    engine = _getActiveEngine(request)
+    if engine is None:
+        return JsonResponse({"error": "No active simulation"}, status=400)
+
+    _saveSessionState(request, engine, saveToDb=True, drawGraph=False, historyDirty=False)
+    return JsonResponse({"saved": True})
+
+
+@login_required(login_url="/login/")
+@require_POST
 def changeSimulationFocus(request):
-    user = request.user
-    # Load/create a database entry of the simulation
-    storedSim, existingSimLoaded = loadSimulationEntry(request)
+    engine = _getActiveEngine(request)
+    if engine is None:
+        return JsonResponse({"error": "No active simulation"}, status=400)
 
-    # Load a PlanetarySimulationEngine() object (either from session/database or new from template)
-    simulationEngine, setTicks = loadSimulationEngine(request, storedSim)
+    engine.focusBody += 1
+    engine.updateFocusPoint()
+    _saveSessionState(request, engine, saveToDb=False, drawGraph=True, historyDirty=False)
 
-    simulationEngine.focusBody = simulationEngine.focusBody + 1
-    simulationEngine.updateFocusPoint()
+    return JsonResponse({
+        "focusBody": engine.focusBody,
+        "focusBodyName": engine.focusBodyName,
+    })
 
-    runSimulationTick(request, simulationEngine, storedSim, 0, 1, setTicks)
 
-    updatedImageURL = "/media/latestSimulation" + user.username + ".jpeg"
-    constructedResponse = JsonResponse({"updatedImageURL": updatedImageURL, "focusBodyName": simulationEngine.focusBodyName})
-    return constructedResponse
+@login_required(login_url="/login/")
+@require_POST
+def processRunForm(request, isCreating=0):
+    engine = _getActiveEngine(request)
+    if engine is None:
+        return JsonResponse({"error": "No active simulation"}, status=400)
 
-def processRunForm(request, isCreating = 0):
-    user = request.user
-    # Load/create a database entry of the simulation
-    storedSim, existingSimLoaded = loadSimulationEntry(request)
+    runForm = SimulationNameForm(request.POST, body_choices=_getBodyChoices(engine))
+    if not runForm.is_valid():
+        return JsonResponse({"error": _formatFormErrors(runForm)}, status=400)
 
-    # Load a PlanetarySimulationEngine() object (either from session/database or new from template)
-    simulationEngine, setTicks = loadSimulationEngine(request, storedSim)
+    cleaned = runForm.cleaned_data
+    if cleaned.get("simulationName"):
+        engine.simulationName = cleaned["simulationName"]
+    if cleaned.get("simulationSize") is not None:
+        engine.simulationSize = cleaned["simulationSize"]
+    if cleaned.get("simulationTimePerUpdate") is not None and engine.secondsPerSimulationTick > 0:
+        adjustedSeconds = round(cleaned["simulationTimePerUpdate"] * SECONDS_PER_DAY)
+        engine.ticksPerPageUpdate = max(1, round(adjustedSeconds / engine.secondsPerSimulationTick))
 
-    runForm = SimulationNameForm(request.POST)
+    focusedBodyVal = cleaned.get("focusedBody")
+    if focusedBodyVal not in (None, ""):
+        engine.focusBody = int(focusedBodyVal)
+        engine.updateFocusPoint()
 
-    if runForm.is_valid():
-        storedSim.name = runForm.cleaned_data["simulationName"]
-        simulationEngine.simulationSize = runForm.cleaned_data["simulationSize"]
-        adjustedTimePerTick =  round(runForm.cleaned_data["simulationTimePerUpdate"] * 86400)
-        simulationEngine.ticksPerPageUpdate = adjustedTimePerTick  / simulationEngine.secondsPerSimulationTick
-    else:
-        raise ValueError
+    _saveSessionState(
+        request,
+        engine,
+        saveToDb=(isCreating == 0),
+        drawGraph=True,
+        historyDirty=False,
+        metadataOnlyDb=True,
+    )
+    metrics = _getDisplayMetrics(engine)
 
-    simulationEngine.drawGraph(user, request.session["backgroundStyle"], request.session["axisStyle"])
+    return JsonResponse({
+        "simulationName": engine.simulationName,
+        "daysPerTick": metrics["daysPerTick"],
+        "simulationSizeAU": metrics["simulationSizeAU"],
+        "simulationSizeKM": metrics["simulationSizeKM"],
+        "focusBody": engine.focusBody,
+        "focusBodyName": engine.focusBodyName,
+    })
 
-    #Update stored simulation data
-    request.session["simulationEngine"] = simulationEngine
-    storedSim = loadValues(storedSim, simulationEngine)
-    storedSim.user = user
 
-    if isCreating == 0:
-        storedSim.save()
-
-    # Calculate values for display
-    daysPerTick = round((simulationEngine.ticksPerPageUpdate / 86400) * simulationEngine.secondsPerSimulationTick, 2)
-    statedSimulationSize = round(simulationEngine.simulationSize * 1.495979e8)  # Simulation diameter in kilometers
-    fStatedSimulationSize = f"{statedSimulationSize:,}"  # Adds commas to the number
-    AUStatedSimulationSize = round(simulationEngine.simulationSize,
-                                   3)  # Calculates simulation diameter in Astronomical Units to 3DP
-
-    response = {"simulationName": storedSim.name, "daysPerTick": daysPerTick, "simulationSizeAU": AUStatedSimulationSize,
-                "simulationSizeKM": fStatedSimulationSize}
-    return JsonResponse(response)
-
+@login_required(login_url="/login/")
+@require_POST
 def processEditForm(request, selectedBody):
-    user = request.user
-    # Load/create a database entry of the simulation
-    storedSim, existingSimLoaded = loadSimulationEntry(request)
+    engine = _getActiveEngine(request)
+    if engine is None:
+        return JsonResponse({"error": "No active simulation"}, status=400)
 
-    # Load a PlanetarySimulationEngine() object (either from session/database or new from template)
-    simulationEngine, setTicks = loadSimulationEngine(request, storedSim)
+    if selectedBody < 0 or selectedBody > len(engine.listOfBodies):
+        return JsonResponse({"error": "Body index out of range"}, status=400)
 
-    detailsForm = BodyDetailsForm(request.POST)
+    bodyChoices = _getBodyChoices(engine, "None (Static Grid)", excludeIndex=selectedBody)
+    detailsForm = BodyDetailsForm(request.POST, body_choices=bodyChoices)
+    if not detailsForm.is_valid():
+        return JsonResponse({"error": _formatFormErrors(detailsForm)}, status=400)
 
-    AU = 1.495979e11
-    if detailsForm.is_valid():
-        # Load parameters from form
-        if selectedBody == len(simulationEngine.listOfBodies):
-            # If creating new body, add empty framework to list
-            simulationEngine.listOfBodies.append([[0, 0, 0], [0, 0, 0], 0, 0, ['white', 'white'], ""])
-            simulationEngine.bodyPoints.append([[], [], [[],[],[]]])
+    cleaned = detailsForm.cleaned_data
+    if selectedBody == len(engine.listOfBodies):
+        engine.addBody([[0, 0, 0], [0, 0, 0], 0, 0, ["white", "white"], "", -1])
+        engine.focusBody = selectedBody
 
-        simulationEngine.listOfBodies[selectedBody][2] = detailsForm.cleaned_data["bodyMass"]
-        simulationEngine.listOfBodies[selectedBody][3] = detailsForm.cleaned_data["bodyRadius"]
-        simulationEngine.listOfBodies[selectedBody][5] = detailsForm.cleaned_data["bodyName"]
+    body = engine.listOfBodies[selectedBody]
+    if cleaned.get("bodyMass") is not None:
+        body[MASS] = cleaned["bodyMass"]
+    if cleaned.get("bodyRadius") is not None:
+        body[RADIUS] = cleaned["bodyRadius"] * 1000
+    bodyName = (cleaned.get("bodyName") or "").strip()
+    if bodyName:
+        body[NAME] = bodyName
+    if cleaned.get("bodyXPosition") is not None:
+        body[POS][0] = cleaned["bodyXPosition"] * AU_METERS
+    if cleaned.get("bodyYPosition") is not None:
+        body[POS][1] = cleaned["bodyYPosition"] * AU_METERS
+    if cleaned.get("bodyXSpeed") is not None:
+        body[VEL][0] = cleaned["bodyXSpeed"] * 1000
+    if cleaned.get("bodyYSpeed") is not None:
+        body[VEL][1] = cleaned["bodyYSpeed"] * 1000
 
-        simulationEngine.listOfBodies[selectedBody][0][0] = detailsForm.cleaned_data["bodyXPosition"]*AU
-        simulationEngine.listOfBodies[selectedBody][0][1] = detailsForm.cleaned_data["bodyYPosition"]*AU
-        simulationEngine.listOfBodies[selectedBody][1][0] = detailsForm.cleaned_data["bodyXSpeed"]*1000
-        simulationEngine.listOfBodies[selectedBody][1][1] = detailsForm.cleaned_data["bodyYSpeed"]*1000
+    if "bodyReference" in request.POST:
+        refVal = cleaned.get("bodyReference")
+        engine.setBodyReference(selectedBody, int(refVal) if refVal not in (None, "") else -1)
 
-        if detailsForm.cleaned_data["bodyColour"] in mcolors.CSS4_COLORS:
-            # Only update colour if valid colour entered
-            simulationEngine.listOfBodies[selectedBody][4][0] = detailsForm.cleaned_data["bodyColour"]
-            simulationEngine.listOfBodies[selectedBody][4][1] = detailsForm.cleaned_data["bodyColour"] # Update both colour fields
-        else:
-            print("Invalid colour!")
-    else:
-        raise ValueError
+    colour = cleaned.get("bodyColour")
+    if colour:
+        body[COLOUR] = [colour, colour]
 
-    simulationEngine.drawGraph(user, request.session["backgroundStyle"], request.session["axisStyle"])
-
-    #Update stored simulation data
-    request.session["simulationEngine"] = simulationEngine
-    storedSim = loadValues(storedSim, simulationEngine)
-    storedSim.user = user
-    storedSim.save()
-
-    response = {}
-    return JsonResponse(response)
-
+    engine.updateFocusPoint()
+    _saveSessionState(request, engine, saveToDb=True, drawGraph=True, historyDirty=True)
+    return JsonResponse({
+        "bodyIndex": selectedBody,
+        "numBodies": len(engine.listOfBodies),
+        "focusBodyName": engine.focusBodyName,
+    })
