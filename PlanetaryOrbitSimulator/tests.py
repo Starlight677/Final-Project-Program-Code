@@ -24,6 +24,7 @@ from PlanetaryOrbitSimulator.simulation import (
     REF,
     SECONDS_PER_DAY,
     SOLAR_MASS,
+    SYSTEM_TEMPLATES,
     TRAIL_TIER_CAPACITY,
     TRAIL_TIER_STRIDES,
     TRAIL_TIER_TRIM_MARGIN,
@@ -949,6 +950,52 @@ class PlanFixesRegressionTests(TestCase):
             for idx, body in enumerate(cfg["bodies"]):
                 ref = body[REF]
                 self.assertTrue(ref == -1 or (0 <= ref < len(cfg["bodies"]) and ref != idx))
+
+    def test_madmans_halo_template_zero_net_momentum_boost(self):
+        engine = PlanetarySimulationEngine()
+        engine.loadTemplates(5)
+        bodies = engine.listOfBodies
+        total_mass = math.fsum(b[MASS] for b in bodies)
+        initial_com_pos = [
+            math.fsum(b[MASS] * b[POS][axis] for b in bodies) / total_mass
+            for axis in range(3)
+        ]
+        initial_com_vel = [
+            math.fsum(b[MASS] * b[VEL][axis] for b in bodies) / total_mass
+            for axis in range(3)
+        ]
+        for axis in range(3):
+            self.assertLess(abs(initial_com_vel[axis]), 1e-10)
+
+        self.assertAlmostEqual(bodies[0][VEL][0], 57.719018, places=5)
+        self.assertAlmostEqual(bodies[0][VEL][1], -10.864695, places=5)
+        self.assertAlmostEqual(bodies[0][VEL][2], 0.0, places=9)
+
+        raw_bodies = SYSTEM_TEMPLATES[5]["bodies"]
+        star_vel = bodies[0][VEL]
+        raw_star_vel = raw_bodies[0].vel
+        for idx, (body, raw_body) in enumerate(zip(bodies, raw_bodies)):
+            for axis in range(3):
+                rel_vel = body[VEL][axis] - star_vel[axis]
+                raw_rel_vel = raw_body.vel[axis] - raw_star_vel[axis]
+                self.assertAlmostEqual(rel_vel, raw_rel_vel, places=9, msg=f"Body {idx} axis {axis}")
+
+        engine.runSimulation(engine.ticksPerPageUpdate)
+        post_bodies = engine.listOfBodies
+        post_mass = math.fsum(b[MASS] for b in post_bodies)
+        post_com_pos = [
+            math.fsum(b[MASS] * b[POS][axis] for b in post_bodies) / post_mass
+            for axis in range(3)
+        ]
+        post_com_vel = [
+            math.fsum(b[MASS] * b[VEL][axis] for b in post_bodies) / post_mass
+            for axis in range(3)
+        ]
+        for axis in range(3):
+            self.assertLess(abs(post_com_vel[axis]), 1e-9)
+            self.assertLess(abs(post_com_pos[axis] - initial_com_pos[axis]), 1e-3)
+
+        self.assertEqual(getTemplateConfig(0)["bodies"][0][VEL], [0, 0, 0])
 
     def test_load_templates_resets_time_and_focus_state(self):
         engine = PlanetarySimulationEngine()

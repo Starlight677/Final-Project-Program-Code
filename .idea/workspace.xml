@@ -4,15 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="d071fc40-22ed-46e2-977b-dded7baf679a" name="Changes" comment="Implemented bug and efficiency fixes on the simulation classes.">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/engine.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/engine.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/history.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/history.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/renderer.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/renderer.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/trails.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/simulation/trails.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/tests.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/tests.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/views.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/views.py" afterDir="false" />
-    </list>
+    <list default="true" id="d071fc40-22ed-46e2-977b-dded7baf679a" name="Changes" comment="Improved handling of rollback history for efficiency." />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -48,23 +40,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.1862505817106126" />
-      <entry key="MS500" value="2.1630232254886916" />
-      <entry key="S2" value="4.972481002717665" />
-      <entry key="S5" value="9.214946840125101" />
-      <entry key="S10" value="12.702699145471755" />
-      <entry key="S30" value="16.45088106327588" />
-      <entry key="S60" value="17.657108625235693" />
-      <entry key="M2" value="18.31038957464956" />
-      <entry key="M5" value="18.71969484772393" />
-      <entry key="M10" value="18.890177285556874" />
-      <entry key="M15" value="19.1918101719406" />
-      <entry key="M30" value="22.708752928558344" />
-      <entry key="H1" value="43.41216311262418" />
-      <entry key="H2" value="106.55114226457508" />
-      <entry key="H4" value="204.59834932691814" />
-      <entry key="D1" value="387.2742555211935" />
-      <entry key="W1" value="435.339237957424" />
+      <entry key="MS100" value="1.0112229985948433" />
+      <entry key="MS500" value="1.656980815201826" />
+      <entry key="S2" value="4.774793719214867" />
+      <entry key="S5" value="8.112751101034341" />
+      <entry key="S10" value="10.139044822454927" />
+      <entry key="S30" value="11.931787052059663" />
+      <entry key="S60" value="12.449940588196698" />
+      <entry key="M2" value="12.737651664379078" />
+      <entry key="M5" value="14.028936579377362" />
+      <entry key="M10" value="17.60843016161051" />
+      <entry key="M15" value="20.51650195812754" />
+      <entry key="M30" value="27.22833809998694" />
+      <entry key="H1" value="47.376405083838" />
+      <entry key="H2" value="107.82451532638153" />
+      <entry key="H4" value="206.0140334569506" />
+      <entry key="D1" value="396.53075410202257" />
+      <entry key="W1" value="447.7355813275814" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -86,23 +78,23 @@
       <entry key="W1" value="0.0" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="1.1590630480157116" />
-      <entry key="MS500" value="2.1477035620619196" />
-      <entry key="S2" value="4.9639885406373825" />
-      <entry key="S5" value="9.20911831788405" />
-      <entry key="S10" value="12.698750792191243" />
-      <entry key="S30" value="16.449182770005603" />
-      <entry key="S60" value="17.656196892557624" />
-      <entry key="M2" value="18.30991666161831" />
-      <entry key="M5" value="18.71950138269894" />
-      <entry key="M10" value="18.89007473496982" />
-      <entry key="M15" value="19.191714733951223" />
-      <entry key="M30" value="22.70857646043533" />
-      <entry key="H1" value="43.4118789034017" />
-      <entry key="H2" value="106.55080148222969" />
-      <entry key="H4" value="204.5980433582615" />
-      <entry key="D1" value="387.27416419846173" />
-      <entry key="W1" value="435.339223413786" />
+      <entry key="MS100" value="0.9901862781714003" />
+      <entry key="MS500" value="1.628620095782259" />
+      <entry key="S2" value="4.7109142804508215" />
+      <entry key="S5" value="8.070832388431123" />
+      <entry key="S10" value="10.1142066291728" />
+      <entry key="S30" value="11.922499409844248" />
+      <entry key="S60" value="12.445160265384288" />
+      <entry key="M2" value="12.7352261014863" />
+      <entry key="M5" value="14.02794622700101" />
+      <entry key="M10" value="17.607914133291427" />
+      <entry key="M15" value="20.516136938892167" />
+      <entry key="M30" value="27.228063500257772" />
+      <entry key="H1" value="47.37609798517756" />
+      <entry key="H2" value="107.82417103293075" />
+      <entry key="H4" value="206.01372430552863" />
+      <entry key="D1" value="396.53066024441733" />
+      <entry key="W1" value="447.7355663158808" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -195,15 +187,7 @@
       <workItem from="1795527874169" duration="3591000" />
       <workItem from="1795532497904" duration="4003000" />
       <workItem from="1795701221560" duration="9385000" />
-      <workItem from="1796114942943" duration="11838000" />
-    </task>
-    <task id="LOCAL-00028" summary="Added functional login and register system.">
-      <option name="closed" value="true" />
-      <created>1784808782763</created>
-      <option name="number" value="00028" />
-      <option name="presentableId" value="LOCAL-00028" />
-      <option name="project" value="LOCAL" />
-      <updated>1784808782763</updated>
+      <workItem from="1796114942943" duration="12442000" />
     </task>
     <task id="LOCAL-00029" summary="Added functionality to focus view on body.">
       <option name="closed" value="true" />
@@ -589,7 +573,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796137917530</updated>
     </task>
-    <option name="localTasksCounter" value="77" />
+    <task id="LOCAL-00077" summary="Improved handling of rollback history for efficiency.">
+      <option name="closed" value="true" />
+      <created>1796139127680</created>
+      <option name="number" value="00077" />
+      <option name="presentableId" value="LOCAL-00077" />
+      <option name="project" value="LOCAL" />
+      <updated>1796139127680</updated>
+    </task>
+    <option name="localTasksCounter" value="78" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -607,7 +599,6 @@
     </option>
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="Added Railway to the project's trusted domains." />
     <MESSAGE value="Attempting to expand trusted domains." />
     <MESSAGE value="Added colour settings into the Registration page." />
     <MESSAGE value="Added the user to the simulation saves." />
@@ -632,6 +623,7 @@
     <MESSAGE value="Reworked the web pages to scale with the users screen." />
     <MESSAGE value="Refactored the planetarySimulationEngine class into multiple smaller classes." />
     <MESSAGE value="Implemented bug and efficiency fixes on the simulation classes." />
-    <option name="LAST_COMMIT_MESSAGE" value="Implemented bug and efficiency fixes on the simulation classes." />
+    <MESSAGE value="Improved handling of rollback history for efficiency." />
+    <option name="LAST_COMMIT_MESSAGE" value="Improved handling of rollback history for efficiency." />
   </component>
 </project>

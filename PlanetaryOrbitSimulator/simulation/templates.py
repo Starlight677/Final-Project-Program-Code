@@ -1,14 +1,17 @@
 """Preset orbital system templates and template metadata helpers."""
 
+import math
 from typing import NamedTuple
 
 from .constants import (
     COMPACT_STAR_RADIUS,
     EARTH_MASS,
+    MASS,
     MOON_MASS,
     SECONDS_PER_DAY,
     SOLAR_MASS,
     SOLAR_RADIUS,
+    VEL,
     makeBody,
 )
 
@@ -30,6 +33,7 @@ SYSTEM_TEMPLATES = {
         "name": "Inner Solar System",
         "size": 2,
         "dt": 60,
+        "zeroNetMomentum": True,
         "storageSeconds": 3600 * 12,
         "pageSeconds": SECONDS_PER_DAY * 5,
         "bodies": (
@@ -45,6 +49,7 @@ SYSTEM_TEMPLATES = {
         "name": "Galilean Moons of Jupiter",
         "size": 0.02,
         "dt": 6,
+        "zeroNetMomentum": True,
         "storageSeconds": 3600,
         "pageSeconds": SECONDS_PER_DAY / 4,
         "bodies": (
@@ -59,6 +64,7 @@ SYSTEM_TEMPLATES = {
         "name": "Ascendia Primary Star",
         "size": 0.5,
         "dt": 60,
+        "zeroNetMomentum": True,
         "storageSeconds": 3600 * 3,
         "pageSeconds": SECONDS_PER_DAY / 2,
         "bodies": (
@@ -95,6 +101,7 @@ SYSTEM_TEMPLATES = {
     5: {
         "name": "Madman's Halo System",
         "experimental": True,
+        "zeroNetMomentum": True,
         "size": 11,
         "dt": 1800,
         "storageSeconds": 7200,
@@ -150,6 +157,22 @@ def getAvailableTemplates(includeExperimental=False):
     ]
 
 
+def _zeroCenterOfMassVelocity(bodies):
+    """Apply a uniform Galilean velocity boost (-v_COM) to all bodies so net linear momentum is zero."""
+    totalMass = math.fsum(body[MASS] for body in bodies)
+    if totalMass <= 0:
+        return
+    vCom = [
+        math.fsum(body[MASS] * body[VEL][axis] for body in bodies) / totalMass
+        for axis in range(3)
+    ]
+    for body in bodies:
+        vel = body[VEL]
+        vel[0] -= vCom[0]
+        vel[1] -= vCom[1]
+        vel[2] -= vCom[2]
+
+
 def getTemplateConfig(templateNumber=0):
     """Return freshly constructed bodies and derived timing configuration for a template."""
     if templateNumber not in SYSTEM_TEMPLATES:
@@ -177,6 +200,9 @@ def getTemplateConfig(templateNumber=0):
             if refIdx == idx:
                 raise ValueError(f"Self-reference {body.ref!r} on {body.name!r} in template {templateNumber!r}")
         bodies.append(makeBody(body.pos, body.vel, body.mass, body.radius, body.colour, body.name, refIdx))
+
+    if template.get("zeroNetMomentum"):
+        _zeroCenterOfMassVelocity(bodies)
 
     return {
         "bodies": bodies,
