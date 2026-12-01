@@ -451,7 +451,7 @@ class ViewAndSecurityTests(TestCase):
 
     def test_mutating_endpoints_reject_get_with_405(self):
         self.client.get("/create/0/")
-        for url in ("/update/0/", "/focus/", "/runForm/", "/editForm/0/", "/save/"):
+        for url in ("/update/0/", "/focus/", "/zoom/", "/runForm/", "/editForm/0/", "/save/"):
             resp = self.client.get(url)
             self.assertEqual(resp.status_code, 405, f"Expected 405 for GET {url}")
 
@@ -523,6 +523,8 @@ class ViewAndSecurityTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp["Content-Type"], "image/png")
         self.assertIn("no-store", resp["Cache-Control"])
+        self.assertIn("X-Simulation-Size", resp)
+        self.assertEqual(float(resp["X-Simulation-Size"]), sim_views._getCachedEngine(self.user).simulationSize)
         self.assertTrue(resp.content.startswith(b"\x89PNG\r\n\x1a\n"))
 
     def test_settings_post_and_get(self):
@@ -843,6 +845,104 @@ class ViewAndSecurityTests(TestCase):
         self.assertEqual(none_payload["focusBodyName"], "None")
         sim.refresh_from_db()
         self.assertEqual(sim.focusBody, -1)
+
+    def test_zoom_endpoint_cache_only_and_run_page_wheel_zoom(self):
+        self.client.get("/create/0/")
+        run_resp = self.client.get("/run/1/")
+        self.assertEqual(run_resp.status_code, 200)
+        self.assertContains(run_resp, 'id="simImageFrame"')
+        self.assertContains(run_resp, 'id="simZoomViewport"')
+        self.assertContains(run_resp, 'id="simZoomCanvas"')
+        self.assertContains(run_resp, 'background-color: black;')
+        self.assertContains(run_resp, 'addEventListener("wheel"')
+        self.assertContains(run_resp, 'url: "/zoom/"')
+
+        for other_url in ("/create/", "/load/", "/edit/0/"):
+            other_resp = self.client.get(other_url)
+            self.assertEqual(other_resp.status_code, 200)
+            self.assertNotContains(other_resp, 'url: "/zoom/"')
+
+        # Transparent Background style renders transparent zoom viewport background
+        self.client.post("/settings/", {"styleIndex": 2})
+        transparent_run = self.client.get("/run/1/")
+        self.assertEqual(transparent_run.status_code, 200)
+        self.assertContains(transparent_run, 'background-color: transparent;')
+        self.client.post("/settings/", {"styleIndex": 0})
+
+        # Re-open /run/1/ so active engine is from saved simulation
+        self.client.get("/run/1/")
+        sim = StoredSimulation.objects.first()
+        original_size = sim.simulationSize
+        original_image = cache.get(sim_views._imageCacheKey(self.user))
+
+        history_key = sim_views._historyCacheKey(self.user)
+        sentinel_hist = cache.get(history_key)
+        sentinel_hist._marker = "untouched"
+        cache.set(history_key, sentinel_hist, timeout=3600)
+
+        zoom_resp = self.client.post("/zoom/", {"simulationSize": 0.75})
+        self.assertEqual(zoom_resp.status_code, 200)
+        zoom_payload = zoom_resp.json()
+        self.assertEqual(zoom_payload["simulationSize"], 0.75)
+        self.assertEqual(zoom_payload["simulationSizeAU"], 0.75)
+        self.assertIn("simulationSizeKM", zoom_payload)
+
+        cached_engine = sim_views._getCachedEngine(self.user)
+        self.assertEqual(cached_engine.simulationSize, 0.75)
+        self.assertNotEqual(cache.get(sim_views._imageCacheKey(self.user)), original_image)
+        self.assertEqual(getattr(cache.get(history_key), "_marker", None), "untouched")
+
+        img_resp = self.client.get("/sim-image/")
+        self.assertEqual(img_resp.status_code, 200)
+        self.assertEqual(img_resp["X-Simulation-Size"], "0.75")
+
+        # Scrolling updates cache only; DB remains unchanged until explicit save
+        sim.refresh_from_db()
+        self.assertEqual(sim.simulationSize, original_size)
+
+        save_resp = self.client.post("/save/")
+        self.assertEqual(save_resp.status_code, 200)
+        sim.refresh_from_db()
+        self.assertEqual(sim.simulationSize, 0.75)
+
+        # Invalid and out-of-bounds payloads return 400 with current simulationSize and do not mutate cached engine
+        for bad_payload in (
+            {},
+            {"simulationSize": "abc"},
+            {"simulationSize": 0},
+            {"simulationSize": -2},
+            {"simulationSize": 1e-7},
+            {"simulationSize": 1e10},
+            {"simulationSize": "nan"},
+            {"simulationSize": "inf"},
+        ):
+            bad_resp = self.client.post("/zoom/", bad_payload)
+            self.assertEqual(bad_resp.status_code, 400)
+            self.assertEqual(bad_resp.json()["simulationSize"], 0.75)
+            self.assertEqual(sim_views._getCachedEngine(self.user).simulationSize, 0.75)
+
+        # Minimum boundary 1e-6 is accepted
+        min_resp = self.client.post("/zoom/", {"simulationSize": 1e-6})
+        self.assertEqual(min_resp.status_code, 200)
+        self.assertEqual(min_resp.json()["simulationSize"], 1e-6)
+
+        # /runForm/ includes raw simulationSize in JSON response
+        form_resp = self.client.post("/runForm/", {"simulationSize": 2.25})
+        self.assertEqual(form_resp.status_code, 200)
+        self.assertEqual(form_resp.json()["simulationSize"], 2.25)
+
+        # POST /zoom/ with no active simulation returns 400
+        cache.delete_many([
+            sim_views._engineCacheKey(self.user),
+            sim_views._historyCacheKey(self.user),
+            sim_views._imageCacheKey(self.user),
+            sim_views._imageSizeCacheKey(self.user),
+        ])
+        session = self.client.session
+        session.pop("selectedSimulationId", None)
+        session.save()
+        no_sim_resp = self.client.post("/zoom/", {"simulationSize": 1.0})
+        self.assertEqual(no_sim_resp.status_code, 400)
 
 
 class OrbitHistoryTests(TestCase):

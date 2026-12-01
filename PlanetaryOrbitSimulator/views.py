@@ -1,4 +1,5 @@
 import copy
+import math
 
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.decorators import login_required
@@ -92,6 +93,10 @@ def _imageCacheKey(user):
     return f"sim_image:{user.pk}"
 
 
+def _imageSizeCacheKey(user):
+    return f"sim_image_size:{user.pk}"
+
+
 def _engineCacheKey(user):
     return f"sim_engine:{user.pk}"
 
@@ -123,7 +128,10 @@ def _getCachedEngine(user):
 def _renderAndCacheGraph(request, engine):
     bgStyle, axisStyle = _getStylePreferences(request)
     pngBytes = engine.renderGraphBytes(bgStyle, axisStyle)
-    cache.set(_imageCacheKey(request.user), pngBytes, timeout=3600)
+    cache.set_many({
+        _imageCacheKey(request.user): pngBytes,
+        _imageSizeCacheKey(request.user): engine.simulationSize,
+    }, timeout=3600)
     return pngBytes
 
 
@@ -224,14 +232,21 @@ def homePage(request):
 
 @login_required(login_url="/login/")
 def simulationImage(request):
-    pngBytes = cache.get(_imageCacheKey(request.user))
+    imageKey = _imageCacheKey(request.user)
+    sizeKey = _imageSizeCacheKey(request.user)
+    cached = cache.get_many([imageKey, sizeKey])
+    pngBytes = cached.get(imageKey)
+    renderedSize = cached.get(sizeKey)
     if pngBytes is None:
         engine = _getActiveEngine(request)
         if engine is None:
             return HttpResponse(status=404)
         pngBytes = _renderAndCacheGraph(request, engine)
+        renderedSize = engine.simulationSize
     response = HttpResponse(pngBytes, content_type="image/png")
     response["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    if renderedSize is not None:
+        response["X-Simulation-Size"] = repr(float(renderedSize))
     return response
 
 
@@ -346,6 +361,7 @@ def loadingPage(request, saveIndex=0):
             _engineCacheKey(request.user),
             _historyCacheKey(request.user),
             _imageCacheKey(request.user),
+            _imageSizeCacheKey(request.user),
         ])
         infoForm = SimulationNameForm()
         for field in infoForm.fields.values():
@@ -451,11 +467,15 @@ def runSimulation(request, dontRunSimulation=0):
         historyDirty=(dontRunSimulation == 0),
     )
     infoForm = _buildSimulationForm(engine.simulationName, engine)
+    bgStyle, _ = _getStylePreferences(request)
+    graphBackground = {"black": "black", "white": "white", "none": "transparent"}.get(bgStyle, "black")
 
     return render(request, "RunSimulationPage.html", {
         **_getDisplayMetrics(engine),
         "isSimulationInReverse": isReverse,
         "simulationName": engine.simulationName,
+        "simulationSize": engine.simulationSize,
+        "graphBackground": graphBackground,
         "focusBody": engine.focusBody,
         "focusBodyName": engine.focusBodyName,
         "focusChoices": _getBodyChoices(engine),
@@ -539,6 +559,47 @@ def changeSimulationFocus(request):
 
 @login_required(login_url="/login/")
 @require_POST
+def changeSimulationSize(request):
+    engine = _getActiveEngine(request)
+    if engine is None:
+        return JsonResponse({"error": "No active simulation"}, status=400)
+
+    rawSize = request.POST.get("simulationSize")
+    try:
+        newSize = float(rawSize)
+    except (TypeError, ValueError):
+        return JsonResponse({
+            "error": "Invalid view window size",
+            "simulationSize": engine.simulationSize,
+            **_getDisplayMetrics(engine),
+        }, status=400)
+
+    if not math.isfinite(newSize) or newSize < 1e-6 or newSize > 1e9:
+        return JsonResponse({
+            "error": "Invalid view window size",
+            "simulationSize": engine.simulationSize,
+            **_getDisplayMetrics(engine),
+        }, status=400)
+
+    engine.simulationSize = newSize
+    _saveSessionState(
+        request,
+        engine,
+        saveToDb=False,
+        drawGraph=True,
+        historyDirty=False,
+    )
+    metrics = _getDisplayMetrics(engine)
+
+    return JsonResponse({
+        "simulationSize": engine.simulationSize,
+        "simulationSizeAU": metrics["simulationSizeAU"],
+        "simulationSizeKM": metrics["simulationSizeKM"],
+    })
+
+
+@login_required(login_url="/login/")
+@require_POST
 def processRunForm(request, isCreating=0):
     engine = _getActiveEngine(request)
     if engine is None:
@@ -570,6 +631,7 @@ def processRunForm(request, isCreating=0):
     return JsonResponse({
         "simulationName": engine.simulationName,
         "daysPerTick": metrics["daysPerTick"],
+        "simulationSize": engine.simulationSize,
         "simulationSizeAU": metrics["simulationSizeAU"],
         "simulationSizeKM": metrics["simulationSizeKM"],
     })

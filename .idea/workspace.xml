@@ -4,10 +4,10 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="d071fc40-22ed-46e2-977b-dded7baf679a" name="Changes" comment="Changed the behaviour of pressing the Load Existing Systems button when no simulations are stored - now loads greyed out version of page.">
+    <list default="true" id="d071fc40-22ed-46e2-977b-dded7baf679a" name="Changes" comment="Improved handling of the focusBody changing via the UI.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/forms.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/forms.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/tests.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/tests.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/urls.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/urls.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/views.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/views.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/Templates/RunSimulationPage.html" beforeDir="false" afterPath="$PROJECT_DIR$/Templates/RunSimulationPage.html" afterDir="false" />
     </list>
@@ -46,23 +46,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.1251289786383627" />
-      <entry key="MS500" value="2.3599234989627558" />
-      <entry key="S2" value="6.009170140947547" />
-      <entry key="S5" value="12.502550170902692" />
-      <entry key="S10" value="21.177063467362693" />
-      <entry key="S30" value="35.88258099790165" />
-      <entry key="S60" value="42.11759256002799" />
-      <entry key="M2" value="46.51503872527493" />
-      <entry key="M5" value="55.34042561285517" />
-      <entry key="M10" value="64.57214060905396" />
-      <entry key="M15" value="70.22913974079528" />
-      <entry key="M30" value="82.66927748592038" />
-      <entry key="H1" value="105.05795408757544" />
-      <entry key="H2" value="159.70514817677116" />
-      <entry key="H4" value="258.96193005305776" />
-      <entry key="D1" value="482.6360505916875" />
-      <entry key="W1" value="547.9790981624782" />
+      <entry key="MS100" value="1.0018930095966838" />
+      <entry key="MS500" value="1.5444235288873505" />
+      <entry key="S2" value="4.2584395872720755" />
+      <entry key="S5" value="8.644123126302397" />
+      <entry key="S10" value="13.723755095543709" />
+      <entry key="S30" value="21.35640849322319" />
+      <entry key="S60" value="24.348023668666556" />
+      <entry key="M2" value="26.112530734514586" />
+      <entry key="M5" value="30.165315118645616" />
+      <entry key="M10" value="42.524417915143765" />
+      <entry key="M15" value="54.18170289856688" />
+      <entry key="M30" value="78.5987872827539" />
+      <entry key="H1" value="110.23316305120638" />
+      <entry key="H2" value="169.31944310253957" />
+      <entry key="H4" value="271.6122272705786" />
+      <entry key="D1" value="505.7485720945809" />
+      <entry key="W1" value="575.1829535874796" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -84,23 +84,23 @@
       <entry key="W1" value="0.0" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="1.0868341450096972" />
-      <entry key="MS500" value="2.343761670919042" />
-      <entry key="S2" value="5.995151258019367" />
-      <entry key="S5" value="12.490995378067337" />
-      <entry key="S10" value="21.16832429948337" />
-      <entry key="S30" value="35.87821979972468" />
-      <entry key="S60" value="42.11512177162298" />
-      <entry key="M2" value="46.51370497238071" />
-      <entry key="M5" value="55.33982031004261" />
-      <entry key="M10" value="64.5718003502586" />
-      <entry key="M15" value="70.2288929372848" />
-      <entry key="M30" value="82.66910777179137" />
-      <entry key="H1" value="105.05776846797586" />
-      <entry key="H2" value="159.704900403589" />
-      <entry key="H4" value="258.9616690534064" />
-      <entry key="D1" value="482.6359571479598" />
-      <entry key="W1" value="547.979082753505" />
+      <entry key="MS100" value="0.9812861149784246" />
+      <entry key="MS500" value="1.5380668963374282" />
+      <entry key="S2" value="4.253699603011981" />
+      <entry key="S5" value="8.640089828821585" />
+      <entry key="S10" value="13.72050468726241" />
+      <entry key="S30" value="21.354707156246764" />
+      <entry key="S60" value="24.34705158854595" />
+      <entry key="M2" value="26.11200858229175" />
+      <entry key="M5" value="30.165065104992895" />
+      <entry key="M10" value="42.52422884200133" />
+      <entry key="M15" value="54.18153596950752" />
+      <entry key="M30" value="78.59864596083146" />
+      <entry key="H1" value="110.23299900961263" />
+      <entry key="H2" value="169.31921447474386" />
+      <entry key="H4" value="271.6119770582107" />
+      <entry key="D1" value="505.7484788184745" />
+      <entry key="W1" value="575.1829380897145" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -193,15 +193,7 @@
       <workItem from="1795527874169" duration="3591000" />
       <workItem from="1795532497904" duration="4003000" />
       <workItem from="1795701221560" duration="9385000" />
-      <workItem from="1796114942943" duration="17353000" />
-    </task>
-    <task id="LOCAL-00032" summary="Squared the generated simulation image.">
-      <option name="closed" value="true" />
-      <created>1785399229663</created>
-      <option name="number" value="00032" />
-      <option name="presentableId" value="LOCAL-00032" />
-      <option name="project" value="LOCAL" />
-      <updated>1785399229663</updated>
+      <workItem from="1796114942943" duration="19203000" />
     </task>
     <task id="LOCAL-00033" summary="Got AJAX partially working.">
       <option name="closed" value="true" />
@@ -587,7 +579,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796144269020</updated>
     </task>
-    <option name="localTasksCounter" value="81" />
+    <task id="LOCAL-00081" summary="Improved handling of the focusBody changing via the UI.">
+      <option name="closed" value="true" />
+      <created>1796145536060</created>
+      <option name="number" value="00081" />
+      <option name="presentableId" value="LOCAL-00081" />
+      <option name="project" value="LOCAL" />
+      <updated>1796145536060</updated>
+    </task>
+    <option name="localTasksCounter" value="82" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -605,7 +605,6 @@
     </option>
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="Re-enabled Debug to allow bug fixing." />
     <MESSAGE value="Corrected spelling mistake in run page." />
     <MESSAGE value="Test commit." />
     <MESSAGE value="Added planetary collision handling." />
@@ -630,6 +629,7 @@
     <MESSAGE value="Added function that zeroes net momentum when creating a new simulation." />
     <MESSAGE value="Locked the experimental templates to admin users only." />
     <MESSAGE value="Changed the behaviour of pressing the Load Existing Systems button when no simulations are stored - now loads greyed out version of page." />
-    <option name="LAST_COMMIT_MESSAGE" value="Changed the behaviour of pressing the Load Existing Systems button when no simulations are stored - now loads greyed out version of page." />
+    <MESSAGE value="Improved handling of the focusBody changing via the UI." />
+    <option name="LAST_COMMIT_MESSAGE" value="Improved handling of the focusBody changing via the UI." />
   </component>
 </project>

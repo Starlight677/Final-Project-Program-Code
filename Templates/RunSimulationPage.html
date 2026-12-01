@@ -11,6 +11,54 @@
         border-top: 1px solid var(--surface-panel-border);
         text-align: left;
     }
+
+    .sim-image-frame {
+        position: relative;
+        width: min(100cqw, 100cqh);
+        height: min(100cqw, 100cqh);
+        overflow: hidden;
+        border-radius: 8px;
+    }
+
+    .sim-image-frame #simImage {
+        width: 100%;
+        height: 100%;
+    }
+
+    #simImage.is-zooming {
+        clip-path: polygon(
+            evenodd,
+            0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%,
+            14.25% 5.75%, 95.75% 5.75%, 95.75% 87.25%, 14.25% 87.25%, 14.25% 5.75%
+        );
+    }
+
+    .sim-zoom-viewport {
+        position: absolute;
+        top: 5.75%;
+        right: 4.25%;
+        bottom: 12.75%;
+        left: 14.25%;
+        overflow: hidden;
+        pointer-events: none;
+        display: none;
+        background-color: {{ graphBackground }};
+    }
+
+    #simZoomCanvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        transform-origin: 50% 50%;
+        will-change: transform;
+    }
+
+    @media (max-width: 1023px) {
+        .sim-image-frame {
+            width: 100%;
+            height: 100%;
+        }
+    }
 </style>
 {% endblock %}
 
@@ -27,7 +75,12 @@
     </div>
 
     <div class="simulation-image-box">
-        <img src="/sim-image/" id="simImage" alt="Simulation plot">
+        <div class="sim-image-frame" id="simImageFrame">
+            <img src="/sim-image/" id="simImage" alt="Simulation plot">
+            <div class="sim-zoom-viewport" id="simZoomViewport">
+                <canvas id="simZoomCanvas"></canvas>
+            </div>
+        </div>
     </div>
 
     <div class="panel workspace-right">
@@ -78,6 +131,13 @@
 
 {% block extra_scripts %}
 <script>
+    const AU_KM = 149597870.7;
+    const MIN_SIM_SIZE = 1e-6;
+    const MAX_SIM_SIZE = 1e9;
+    const PLOT_CROP_LEFT = 0.1425;
+    const PLOT_CROP_TOP = 0.0575;
+    const PLOT_CROP_SIZE = 0.815;
+
     let isRunning = false;
     let isReversing = false;
     let pendingCount = 0;
@@ -85,6 +145,113 @@
     let tickTimer = null;
     let actionQueue = Promise.resolve();
     let queueGeneration = 0;
+
+    let renderedSize = Number("{{ simulationSize|stringformat:'r' }}");
+    let latestServerSize = renderedSize;
+    let targetSize = renderedSize;
+    let zoomQueued = false;
+    let zoomDirty = false;
+    let imageLoadSeq = 0;
+    let zoomCanvasSynced = false;
+    let currentObjectUrl = null;
+
+    function syncZoomCanvas(sourceImg) {
+        const img = sourceImg || document.getElementById("simImage");
+        if (!img || !img.complete || img.naturalWidth === 0 || img.naturalHeight === 0) {
+            return false;
+        }
+        const sx = Math.round(img.naturalWidth * PLOT_CROP_LEFT);
+        const sy = Math.round(img.naturalHeight * PLOT_CROP_TOP);
+        const sw = Math.round(img.naturalWidth * PLOT_CROP_SIZE);
+        const sh = Math.round(img.naturalHeight * PLOT_CROP_SIZE);
+        const canvas = document.getElementById("simZoomCanvas");
+        if (!canvas || sw <= 0 || sh <= 0) return false;
+        if (canvas.width !== sw || canvas.height !== sh) {
+            canvas.width = sw;
+            canvas.height = sh;
+        }
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return false;
+        ctx.clearRect(0, 0, sw, sh);
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+        zoomCanvasSynced = true;
+        return true;
+    }
+
+    function applyZoomTransform(sourceImg = null) {
+        const ratio = (targetSize > 0 && renderedSize > 0) ? (renderedSize / targetSize) : 1;
+        const clamped = Math.max(0.25, Math.min(4, ratio));
+        const simImg = document.getElementById("simImage");
+        const viewport = document.getElementById("simZoomViewport");
+        const canvas = document.getElementById("simZoomCanvas");
+        if (!simImg || !viewport || !canvas) return;
+
+        if (Math.abs(clamped - 1) < 0.001) {
+            viewport.style.display = "none";
+            simImg.classList.remove("is-zooming");
+            canvas.style.transform = "";
+            zoomCanvasSynced = false;
+            return;
+        }
+
+        if (sourceImg || !zoomCanvasSynced) {
+            if (!syncZoomCanvas(sourceImg)) return;
+        }
+        simImg.classList.add("is-zooming");
+        viewport.style.display = "block";
+        canvas.style.transform = `scale(${clamped})`;
+    }
+
+    function updateSizeDisplay(sizeAU, sizeKM = null, roundedAU = null) {
+        const kmText = sizeKM !== null ? sizeKM : Math.round(sizeAU * AU_KM).toLocaleString();
+        const auText = roundedAU !== null ? roundedAU : Number(sizeAU.toFixed(3));
+        $("#displaySizeBox").text("Simulation Display Size: " + kmText + "km / " + auText + "AU");
+        const sizeInput = document.getElementById("id_simulationSize");
+        if (sizeInput && document.activeElement !== sizeInput) {
+            sizeInput.value = Number(sizeAU.toPrecision(6));
+        }
+    }
+
+    async function refreshRunSimImage() {
+        const seq = ++imageLoadSeq;
+        const url = SIM_IMAGE_URL + "?" + Date.now() + "_" + seq;
+        try {
+            const resp = await fetch(url, { cache: "no-store", credentials: "same-origin" });
+            if (!resp.ok || seq !== imageLoadSeq) return;
+            const headerSize = Number(resp.headers.get("X-Simulation-Size"));
+            const frameSize = (Number.isFinite(headerSize) && headerSize > 0) ? headerSize : latestServerSize;
+            const blob = await resp.blob();
+            if (seq !== imageLoadSeq) return;
+
+            const objectUrl = URL.createObjectURL(blob);
+            const decoder = new Image();
+            decoder.src = objectUrl;
+            if (typeof decoder.decode === "function") {
+                await decoder.decode().catch(() => {});
+            } else {
+                await new Promise((resolve) => {
+                    decoder.onload = resolve;
+                    decoder.onerror = resolve;
+                });
+            }
+            if (seq !== imageLoadSeq) {
+                URL.revokeObjectURL(objectUrl);
+                return;
+            }
+
+            const simImg = document.getElementById("simImage");
+            const prevUrl = currentObjectUrl;
+            currentObjectUrl = objectUrl;
+            simImg.src = objectUrl;
+            if (prevUrl) {
+                URL.revokeObjectURL(prevUrl);
+            }
+            renderedSize = frameSize;
+            applyZoomTransform(decoder);
+        } catch (_err) {
+            // Leave previous image intact without breaking zoom state
+        }
+    }
 
     function updateFocusUI(data) {
         if (data.focusBodyName !== undefined && pendingFocusUpdates === 0) {
@@ -164,7 +331,7 @@
             type: "post",
             headers: { "X-CSRFToken": getCsrfToken() },
             success: (data) => {
-                refreshSimImage();
+                refreshRunSimImage();
                 $("#daysElapsedBox").text("Simulation Days Elapsed: " + data.daysElapsed);
                 $("#reverseBox").text("Simulation Iteration Reversed: " + data.isSimulationInReverse);
                 updateFocusUI(data);
@@ -172,6 +339,8 @@
             error: (xhr) => {
                 isRunning = false;
                 pendingFocusUpdates = 0;
+                zoomQueued = false;
+                zoomDirty = false;
                 queueGeneration++;
                 clearTimeout(tickTimer);
                 tickTimer = null;
@@ -189,7 +358,7 @@
             data: { focusBody },
             success: (data) => {
                 pendingFocusUpdates = Math.max(0, pendingFocusUpdates - 1);
-                refreshSimImage();
+                refreshRunSimImage();
                 updateFocusUI(data);
             },
             error: (xhr) => {
@@ -202,6 +371,57 @@
         });
     }
 
+    function sendZoom() {
+        zoomDirty = false;
+        const requestedSize = targetSize;
+        return ajaxPromise({
+            url: "/zoom/",
+            type: "post",
+            headers: { "X-CSRFToken": getCsrfToken() },
+            data: { simulationSize: requestedSize },
+            success: (data) => {
+                latestServerSize = data.simulationSize;
+                if (!zoomDirty) {
+                    targetSize = data.simulationSize;
+                    updateSizeDisplay(data.simulationSize, data.simulationSizeKM, data.simulationSizeAU);
+                }
+                refreshRunSimImage();
+                if (zoomDirty) {
+                    zoomQueued = true;
+                    zoomDirty = false;
+                    enqueue(sendZoom);
+                } else {
+                    zoomQueued = false;
+                }
+            },
+            error: (xhr) => {
+                if (xhr.responseJSON && xhr.responseJSON.simulationSize !== undefined) {
+                    latestServerSize = xhr.responseJSON.simulationSize;
+                }
+                zoomQueued = false;
+                zoomDirty = false;
+                targetSize = latestServerSize;
+                applyZoomTransform();
+                updateSizeDisplay(
+                    latestServerSize,
+                    xhr.responseJSON?.simulationSizeKM ?? null,
+                    xhr.responseJSON?.simulationSizeAU ?? null
+                );
+                alert(xhr.responseJSON?.error || "Error in updating view window size.");
+            }
+        });
+    }
+
+    function enqueueZoomIfNeeded() {
+        if (zoomQueued) {
+            zoomDirty = true;
+            return;
+        }
+        zoomQueued = true;
+        zoomDirty = false;
+        enqueue(sendZoom);
+    }
+
     function sendForm(formData) {
         return ajaxPromise({
             url: "/runForm/",
@@ -209,9 +429,17 @@
             headers: { "X-CSRFToken": getCsrfToken() },
             data: formData,
             success: (data) => {
-                refreshSimImage();
+                if (data.simulationSize !== undefined) {
+                    latestServerSize = data.simulationSize;
+                    if (!zoomQueued && !zoomDirty) {
+                        targetSize = data.simulationSize;
+                    }
+                }
+                refreshRunSimImage();
                 $("#nameBox").text("Simulation Name: " + data.simulationName);
-                $("#displaySizeBox").text("Simulation Display Size: " + data.simulationSizeKM + "km / " + data.simulationSizeAU + "AU");
+                if (!zoomQueued && !zoomDirty) {
+                    $("#displaySizeBox").text("Simulation Display Size: " + data.simulationSizeKM + "km / " + data.simulationSizeAU + "AU");
+                }
                 $("#daysPerTickBox").text("Days Per Simulation Tick: " + data.daysPerTick);
             },
             error: (xhr) => alert(xhr.responseJSON?.error || "Error in updating form.")
@@ -283,6 +511,37 @@
         isReversing = !isReversing;
         $("#reverseButton").toggleClass("is-active", isReversing);
         $("#reverseBox").text("Simulation Iteration Reversed: " + (isReversing ? "Yes" : "No"));
+    });
+
+    const simImageFrame = document.getElementById("simImageFrame");
+    if (simImageFrame) {
+        simImageFrame.addEventListener("wheel", (e) => {
+            e.preventDefault();
+            let rawDelta = e.deltaY;
+            if (e.deltaMode === 1) {
+                rawDelta *= 16;
+            } else if (e.deltaMode === 2) {
+                rawDelta *= 400;
+            }
+            const delta = Math.max(-300, Math.min(300, rawDelta));
+            if (delta === 0) return;
+
+            const factor = Math.pow(1.1, delta / 100);
+            const nextSize = Math.max(MIN_SIM_SIZE, Math.min(MAX_SIM_SIZE, targetSize * factor));
+            if (nextSize === targetSize) return;
+
+            targetSize = nextSize;
+            applyZoomTransform();
+            updateSizeDisplay(targetSize);
+            enqueueZoomIfNeeded();
+        }, { passive: false });
+    }
+
+    window.addEventListener("pagehide", () => {
+        if (currentObjectUrl) {
+            URL.revokeObjectURL(currentObjectUrl);
+            currentObjectUrl = null;
+        }
     });
 </script>
 {% endblock %}
