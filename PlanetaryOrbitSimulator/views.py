@@ -6,7 +6,7 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
-from PlanetaryOrbitSimulator.planetarySimulationEngine import (
+from PlanetaryOrbitSimulator.simulation import (
     AU_METERS,
     COLOUR,
     MASS,

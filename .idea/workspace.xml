@@ -4,18 +4,11 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="d071fc40-22ed-46e2-977b-dded7baf679a" name="Changes" comment="Set the secret key to be randomly generated and DEBUG to off.">
+    <list default="true" id="d071fc40-22ed-46e2-977b-dded7baf679a" name="Changes" comment="Reworked the web pages to scale with the users screen.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/planetarySimulationEngine.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/planetarySimulationEngine.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Templates/HomePage.html" beforeDir="false" afterPath="$PROJECT_DIR$/Templates/HomePage.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Templates/LoadSystemPage.html" beforeDir="false" afterPath="$PROJECT_DIR$/Templates/LoadSystemPage.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Templates/LoginPage.html" beforeDir="false" afterPath="$PROJECT_DIR$/Templates/LoginPage.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Templates/NewSystemPage.html" beforeDir="false" afterPath="$PROJECT_DIR$/Templates/NewSystemPage.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Templates/RegisterPage.html" beforeDir="false" afterPath="$PROJECT_DIR$/Templates/RegisterPage.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Templates/RunSimulationPage.html" beforeDir="false" afterPath="$PROJECT_DIR$/Templates/RunSimulationPage.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/views.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/views.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/Templates/SettingsPage.html" beforeDir="false" afterPath="$PROJECT_DIR$/Templates/SettingsPage.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Templates/editSystemPage.html" beforeDir="false" afterPath="$PROJECT_DIR$/Templates/editSystemPage.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Templates/page_template.html" beforeDir="false" afterPath="$PROJECT_DIR$/Templates/page_template.html" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -52,23 +45,23 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.4379384116584182" />
-      <entry key="MS500" value="3.8919673485210646" />
-      <entry key="S2" value="9.420899447222563" />
-      <entry key="S5" value="14.810614562786732" />
-      <entry key="S10" value="18.66659540529297" />
-      <entry key="S30" value="25.092155176064878" />
-      <entry key="S60" value="35.17499430373483" />
-      <entry key="M2" value="49.194865548913334" />
-      <entry key="M5" value="64.77457949926546" />
-      <entry key="M10" value="72.53995087677366" />
-      <entry key="M15" value="77.11482667153479" />
-      <entry key="M30" value="94.38631192731498" />
-      <entry key="H1" value="139.09132116210188" />
-      <entry key="H2" value="208.49327934828338" />
-      <entry key="H4" value="275.6624630839311" />
-      <entry key="D1" value="362.78451114715017" />
-      <entry key="W1" value="381.7104943789359" />
+      <entry key="MS100" value="1.0000054759912154" />
+      <entry key="MS500" value="1.1570402197257035" />
+      <entry key="S2" value="3.8654059177423035" />
+      <entry key="S5" value="10.974093533289478" />
+      <entry key="S10" value="20.04037862759295" />
+      <entry key="S30" value="35.06468573541366" />
+      <entry key="S60" value="48.00976452043962" />
+      <entry key="M2" value="64.03236875374958" />
+      <entry key="M5" value="81.63194575857274" />
+      <entry key="M10" value="90.34992602224953" />
+      <entry key="M15" value="95.27582505023025" />
+      <entry key="M30" value="112.88293273085812" />
+      <entry key="H1" value="157.73191551467932" />
+      <entry key="H2" value="227.2300372457035" />
+      <entry key="H4" value="294.4904162624752" />
+      <entry key="D1" value="381.74709675031625" />
+      <entry key="W1" value="400.7048782148671" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -90,23 +83,23 @@
       <entry key="W1" value="0.0" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="1.398528034716629" />
-      <entry key="MS500" value="3.6497134208680873" />
-      <entry key="S2" value="9.245475944024532" />
-      <entry key="S5" value="14.6950842029658" />
-      <entry key="S10" value="18.592684532193548" />
-      <entry key="S30" value="25.06183732651306" />
-      <entry key="S60" value="35.158318368265476" />
-      <entry key="M2" value="49.18580461292019" />
-      <entry key="M5" value="64.77067469940584" />
-      <entry key="M10" value="72.53792389884752" />
-      <entry key="M15" value="77.11343998185973" />
-      <entry key="M30" value="94.38551187100951" />
-      <entry key="H1" value="139.09072448585584" />
-      <entry key="H2" value="208.49281002929496" />
-      <entry key="H4" value="275.66214289239707" />
-      <entry key="D1" value="362.784439045087" />
-      <entry key="W1" value="381.71048349428656" />
+      <entry key="MS100" value="0.9526432880369732" />
+      <entry key="MS500" value="1.1463438439504299" />
+      <entry key="S2" value="3.8557037904726053" />
+      <entry key="S5" value="10.945488154743902" />
+      <entry key="S10" value="20.00237509678287" />
+      <entry key="S30" value="35.038522113073775" />
+      <entry key="S60" value="47.99341247797658" />
+      <entry key="M2" value="64.02292679193741" />
+      <entry key="M5" value="81.62773387473065" />
+      <entry key="M10" value="90.34771669715992" />
+      <entry key="M15" value="95.27431019593617" />
+      <entry key="M30" value="112.88206553409216" />
+      <entry key="H1" value="157.73128471703728" />
+      <entry key="H2" value="227.22955069712347" />
+      <entry key="H4" value="294.4900873625067" />
+      <entry key="D1" value="381.74702317142396" />
+      <entry key="W1" value="400.70486711835144" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -199,15 +192,7 @@
       <workItem from="1795527874169" duration="3591000" />
       <workItem from="1795532497904" duration="4003000" />
       <workItem from="1795701221560" duration="9385000" />
-      <workItem from="1796114942943" duration="3125000" />
-    </task>
-    <task id="LOCAL-00025" summary="Added display to the Load and Create pages showing an image of the simulation.">
-      <option name="closed" value="true" />
-      <created>1783436621241</created>
-      <option name="number" value="00025" />
-      <option name="presentableId" value="LOCAL-00025" />
-      <option name="project" value="LOCAL" />
-      <updated>1783436621241</updated>
+      <workItem from="1796114942943" duration="5387000" />
     </task>
     <task id="LOCAL-00026" summary="Added ability to create new bodies.">
       <option name="closed" value="true" />
@@ -593,7 +578,15 @@
       <option name="project" value="LOCAL" />
       <updated>1795703387337</updated>
     </task>
-    <option name="localTasksCounter" value="74" />
+    <task id="LOCAL-00074" summary="Reworked the web pages to scale with the users screen.">
+      <option name="closed" value="true" />
+      <created>1796126458627</created>
+      <option name="number" value="00074" />
+      <option name="presentableId" value="LOCAL-00074" />
+      <option name="project" value="LOCAL" />
+      <updated>1796126458627</updated>
+    </task>
+    <option name="localTasksCounter" value="75" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -611,7 +604,6 @@
     </option>
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="Reset back to working configuration." />
     <MESSAGE value="Modified port." />
     <MESSAGE value="Corrected directory pointing to static project." />
     <MESSAGE value="Added Railway to the project's trusted domains." />
@@ -636,6 +628,7 @@
     <MESSAGE value="Modified the graph drawing system to improve speed and allow longer paths, and added setting for experimental templates." />
     <MESSAGE value="Removed some unused code, and the now-unnecessary old significant-bodies optimisation structure." />
     <MESSAGE value="Set the secret key to be randomly generated and DEBUG to off." />
-    <option name="LAST_COMMIT_MESSAGE" value="Set the secret key to be randomly generated and DEBUG to off." />
+    <MESSAGE value="Reworked the web pages to scale with the users screen." />
+    <option name="LAST_COMMIT_MESSAGE" value="Reworked the web pages to scale with the users screen." />
   </component>
 </project>
