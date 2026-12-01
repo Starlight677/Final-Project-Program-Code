@@ -1,5 +1,19 @@
 {% extends 'page_template.html' %}
 
+{% block extra_styles %}
+<style>
+    .focus-control {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        margin-top: 1rem;
+        padding-top: 0.85rem;
+        border-top: 1px solid var(--surface-panel-border);
+        text-align: left;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="workspace-layout">
     <div class="panel workspace-left">
@@ -16,12 +30,23 @@
         <img src="/sim-image/" id="simImage" alt="Simulation plot">
     </div>
 
-    <form class="panel workspace-right" action="" method="post" id="submitForm">
-        <h2>Modify Simulation Values:</h2>
-        {% csrf_token %}
-        {{ infoForm }}
-        <input id="submitFormButton" type="submit" value="Confirm Changes">
-    </form>
+    <div class="panel workspace-right">
+        <form action="" method="post" id="submitForm">
+            <h2>Modify Simulation Values:</h2>
+            {% csrf_token %}
+            {{ infoForm }}
+            <input id="submitFormButton" type="submit" value="Confirm Changes">
+        </form>
+
+        <div class="focus-control">
+            <label for="id_focusedBody">Focused Body:</label>
+            <select id="id_focusedBody" name="focusBody">
+                {% for val, label in focusChoices %}
+                    <option value="{{ val }}"{% if val == focusBody %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
 
     <div class="action-bar">
         <div class="action-group">
@@ -35,10 +60,6 @@
         </div>
 
         <div class="action-group">
-            <button class="nav-btn" id="focusButton">
-                Focus Next Body
-            </button>
-
             <button class="nav-btn" id="reverseButton">
                 Reverse Simulation Direction
             </button>
@@ -60,12 +81,13 @@
     let isRunning = false;
     let isReversing = false;
     let pendingCount = 0;
+    let pendingFocusUpdates = 0;
     let tickTimer = null;
     let actionQueue = Promise.resolve();
     let queueGeneration = 0;
 
     function updateFocusUI(data) {
-        if (data.focusBodyName !== undefined) {
+        if (data.focusBodyName !== undefined && pendingFocusUpdates === 0) {
             $("#focusBodyBox").text("Focused Body: " + data.focusBodyName);
         }
         const $select = $("#id_focusedBody");
@@ -83,14 +105,21 @@
                 }
             }
             if (mismatch) {
+                const currentVal = $select.val();
                 $select.empty();
                 $.each(data.focusChoices, (_, [val, label]) => {
                     $select.append($("<option>", { value: val, text: label }));
                 });
+                if (pendingFocusUpdates > 0) {
+                    $select.val(currentVal);
+                }
             }
         }
-        if (data.focusBody !== undefined) {
-            $select.val(String(data.focusBody));
+        if (data.focusBody !== undefined && pendingFocusUpdates === 0) {
+            const targetVal = String(data.focusBody);
+            if ($select.val() !== targetVal) {
+                $select.val(targetVal);
+            }
         }
     }
 
@@ -142,6 +171,7 @@
             },
             error: (xhr) => {
                 isRunning = false;
+                pendingFocusUpdates = 0;
                 queueGeneration++;
                 clearTimeout(tickTimer);
                 tickTimer = null;
@@ -151,16 +181,24 @@
         });
     }
 
-    function sendFocus() {
+    function sendFocus(focusBody) {
         return ajaxPromise({
             url: "/focus/",
             type: "post",
             headers: { "X-CSRFToken": getCsrfToken() },
+            data: { focusBody },
             success: (data) => {
+                pendingFocusUpdates = Math.max(0, pendingFocusUpdates - 1);
                 refreshSimImage();
                 updateFocusUI(data);
             },
-            error: (xhr) => alert(xhr.responseJSON?.error || "Error in changing focus.")
+            error: (xhr) => {
+                pendingFocusUpdates = Math.max(0, pendingFocusUpdates - 1);
+                if (xhr.responseJSON && xhr.responseJSON.focusBody !== undefined) {
+                    updateFocusUI(xhr.responseJSON);
+                }
+                alert(xhr.responseJSON?.error || "Error in changing focus.");
+            }
         });
     }
 
@@ -175,7 +213,6 @@
                 $("#nameBox").text("Simulation Name: " + data.simulationName);
                 $("#displaySizeBox").text("Simulation Display Size: " + data.simulationSizeKM + "km / " + data.simulationSizeAU + "AU");
                 $("#daysPerTickBox").text("Days Per Simulation Tick: " + data.daysPerTick);
-                updateFocusUI(data);
             },
             error: (xhr) => alert(xhr.responseJSON?.error || "Error in updating form.")
         });
@@ -208,9 +245,10 @@
         saveAndNavigate("/edit/0/");
     });
 
-    $("#focusButton").on("click", (e) => {
-        e.preventDefault();
-        enqueue(sendFocus);
+    $("#id_focusedBody").on("change", function() {
+        const focusBody = $(this).val();
+        pendingFocusUpdates++;
+        enqueue(() => sendFocus(focusBody));
     });
 
     $("#submitForm").on("submit", function(e) {

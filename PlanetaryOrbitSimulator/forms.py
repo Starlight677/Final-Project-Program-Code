@@ -6,19 +6,11 @@ from django.core.exceptions import ValidationError
 
 
 class SimulationNameForm(forms.Form):
-    """Form for configuring simulation metadata, viewport size, and focus."""
+    """Form for configuring simulation metadata and viewport size."""
 
     simulationName = forms.CharField(label="Simulation Save Name", max_length=100, required=False)
     simulationSize = forms.FloatField(label="View Window Size (AU)", required=False, min_value=1e-6)
     simulationTimePerUpdate = forms.FloatField(label="Days per Simulation Update", required=False, min_value=1e-4)
-    focusedBody = forms.ChoiceField(label="Focused Body", required=False)
-
-    def __init__(self, *args, body_choices=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        if body_choices is not None:
-            self.fields['focusedBody'].choices = body_choices
-        else:
-            del self.fields['focusedBody']
 
 
 class BodyDetailsForm(forms.Form):
