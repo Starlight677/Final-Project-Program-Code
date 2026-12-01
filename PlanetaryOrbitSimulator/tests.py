@@ -576,11 +576,21 @@ class ViewAndSecurityTests(TestCase):
         self.assertEqual(halo_tpl["name"], "Madman's Halo System")
 
     def test_experimental_templates_setting_and_create_page(self):
-        # Default state: disabled, hidden from /create/, /create/5/ redirects to /create/
+        admin_username = "admin_user"
+        admin_user = User.objects.create_user(
+            username=admin_username,
+            password=self.password,
+            is_staff=True,
+            is_superuser=False,
+        )
+        self.client.force_login(admin_user)
+
+        # Default state for admin: disabled, hidden from /create/, /create/5/ redirects to /create/
         settings_get = self.client.get("/settings/")
         self.assertEqual(settings_get.status_code, 200)
         self.assertContains(settings_get, "Experimental Templates: Disabled")
-        profile = UserProfile.objects.get(user=self.user)
+        self.assertNotContains(settings_get, "Experimental templates disabled for non-administrators")
+        profile = UserProfile.objects.get(user=admin_user)
         self.assertFalse(profile.showExperimentalTemplates)
 
         create_default = self.client.get("/create/")
@@ -611,7 +621,7 @@ class ViewAndSecurityTests(TestCase):
 
         halo_resp = self.client.get("/create/5/")
         self.assertEqual(halo_resp.status_code, 200)
-        self.assertEqual(len(sim_views._getCachedEngine(self.user).listOfBodies), 32)
+        self.assertEqual(len(sim_views._getCachedEngine(admin_user).listOfBodies), 32)
 
         # Updating style or sending invalid value preserves showExperimentalTemplates
         self.client.post("/settings/", {"styleIndex": 1})
@@ -627,12 +637,31 @@ class ViewAndSecurityTests(TestCase):
         self.client.logout()
         login_resp = self.client.post(
             "/login/",
-            {"username": self.username, "password": self.password},
+            {"username": admin_username, "password": self.password},
         )
         self.assertRedirects(login_resp, "/")
         self.assertTrue(self.client.session["showExperimentalTemplates"])
         relogin_halo = self.client.get("/create/5/")
         self.assertEqual(relogin_halo.status_code, 200)
+
+        # Revoking admin privileges hides experimental templates and disables the settings button immediately
+        admin_user.is_staff = False
+        admin_user.is_superuser = False
+        admin_user.save(update_fields=["is_staff", "is_superuser"])
+        revoked_settings = self.client.get("/settings/")
+        self.assertEqual(revoked_settings.status_code, 200)
+        self.assertContains(revoked_settings, "Experimental templates disabled for non-administrators")
+        self.assertFalse(revoked_settings.context["showExperimentalTemplates"])
+        self.assertRedirects(self.client.get("/create/5/"), "/create/")
+
+        # Restoring superuser access restores admin experimental template controls
+        admin_user.is_superuser = True
+        admin_user.save(update_fields=["is_superuser"])
+        restored_settings = self.client.get("/settings/")
+        self.assertContains(restored_settings, "Experimental Templates: Disabled")
+        enable_again = self.client.post("/settings/", {"showExperimentalTemplates": "1"})
+        self.assertRedirects(enable_again, "/settings/")
+        self.assertEqual(self.client.get("/create/5/").status_code, 200)
 
         # Disabling hides Madman's Halo System and blocks /create/5/ again
         disable_resp = self.client.post("/settings/", {"showExperimentalTemplates": "0"})
@@ -644,6 +673,61 @@ class ViewAndSecurityTests(TestCase):
         create_disabled = self.client.get("/create/")
         self.assertEqual(len(create_disabled.context["templatesList"]), 5)
         self.assertNotContains(create_disabled, "Madman&#x27;s Halo System")
+        self.assertRedirects(self.client.get("/create/5/"), "/create/")
+
+    def test_experimental_templates_disabled_for_non_admin(self):
+        self.assertFalse(self.user.is_staff)
+        self.assertFalse(self.user.is_superuser)
+
+        settings_get = self.client.get("/settings/")
+        self.assertEqual(settings_get.status_code, 200)
+        self.assertContains(
+            settings_get,
+            '<button type="button" class="choice-item" disabled aria-disabled="true">',
+        )
+        self.assertContains(settings_get, "Experimental templates disabled for non-administrators")
+        self.assertNotContains(settings_get, "Experimental Templates: Disabled")
+        self.assertNotContains(settings_get, "Experimental Templates: Enabled")
+
+        create_default = self.client.get("/create/")
+        self.assertEqual(create_default.status_code, 200)
+        self.assertEqual(len(create_default.context["templatesList"]), 5)
+        self.assertNotContains(create_default, "Madman&#x27;s Halo System")
+        self.assertRedirects(self.client.get("/create/5/"), "/create/")
+
+        # Crafted POST cannot enable experimental templates for a non-admin
+        crafted_post = self.client.post("/settings/", {"showExperimentalTemplates": "1"})
+        self.assertRedirects(crafted_post, "/settings/")
+        profile = UserProfile.objects.get(user=self.user)
+        self.assertFalse(profile.showExperimentalTemplates)
+        self.assertFalse(self.client.session["showExperimentalTemplates"])
+        self.assertRedirects(self.client.get("/create/5/"), "/create/")
+
+        # Style updates still work when showExperimentalTemplates=1 is included
+        style_post = self.client.post(
+            "/settings/",
+            {"styleIndex": 1, "showExperimentalTemplates": "1"},
+        )
+        self.assertRedirects(style_post, "/settings/")
+        profile.refresh_from_db()
+        self.assertEqual(profile.backgroundStylePreference, "white")
+        self.assertEqual(profile.axisStylePreference, "black")
+        self.assertFalse(profile.showExperimentalTemplates)
+        self.assertFalse(self.client.session["showExperimentalTemplates"])
+
+        # Even if DB flag and session flag are forced True, non-admins remain blocked
+        profile.showExperimentalTemplates = True
+        profile.save(update_fields=["showExperimentalTemplates"])
+        session = self.client.session
+        session["showExperimentalTemplates"] = True
+        session.save()
+
+        forced_settings = self.client.get("/settings/")
+        self.assertFalse(forced_settings.context["showExperimentalTemplates"])
+        self.assertContains(forced_settings, "Experimental templates disabled for non-administrators")
+        forced_create = self.client.get("/create/")
+        self.assertEqual(len(forced_create.context["templatesList"]), 5)
+        self.assertNotContains(forced_create, "Madman&#x27;s Halo System")
         self.assertRedirects(self.client.get("/create/5/"), "/create/")
 
 
