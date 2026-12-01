@@ -498,12 +498,16 @@ class ViewAndSecurityTests(TestCase):
         self.assertEqual(sim.simulationTime, 0)
 
         # Change focus and explicitly save
-        self.client.post("/focus/")
+        focus_resp = self.client.post("/focus/", {"focusBody": 3})
+        self.assertEqual(focus_resp.status_code, 200)
+        sim.refresh_from_db()
+        self.assertEqual(sim.focusBody, 3)
+
         resp_save = self.client.post("/save/")
         self.assertEqual(resp_save.status_code, 200)
         sim.refresh_from_db()
         self.assertGreater(sim.simulationTime, 0)
-        self.assertNotEqual(sim.focusBody, -1)
+        self.assertEqual(sim.focusBody, 3)
         saved_focus = sim.focusBody
 
         # Clear cached engine and reload from DB
@@ -786,6 +790,59 @@ class ViewAndSecurityTests(TestCase):
         )
         self.assertContains(populated_load, 'src="/sim-image/"')
         self.assertContains(populated_load, 'bindAjaxForm("#infoForm"')
+
+    def test_focus_endpoint_and_run_page_immediate_focus_controls(self):
+        self.client.get("/create/0/")
+        run_resp = self.client.get("/run/1/")
+        self.assertEqual(run_resp.status_code, 200)
+        self.assertNotContains(run_resp, 'id="focusButton"')
+        self.assertNotContains(run_resp, "Focus Next Body")
+        self.assertContains(run_resp, 'id="id_focusedBody"')
+        self.assertContains(run_resp, '$("#id_focusedBody").on("change"')
+        html = run_resp.content.decode()
+        form_end = html.index("</form>")
+        focus_select_pos = html.index('id="id_focusedBody"')
+        self.assertGreater(focus_select_pos, form_end)
+
+        sim = StoredSimulation.objects.first()
+        original_body_points = sim.bodyPoints
+
+        # Selecting a valid body updates focus immediately and persists metadata to DB
+        earth_resp = self.client.post("/focus/", {"focusBody": 3})
+        self.assertEqual(earth_resp.status_code, 200)
+        earth_payload = earth_resp.json()
+        self.assertEqual(earth_payload["focusBody"], 3)
+        self.assertEqual(earth_payload["focusBodyName"], "The Earth")
+        self.assertTrue(any(choice[0] == 3 and choice[1] == "The Earth" for choice in earth_payload["focusChoices"]))
+        sim.refresh_from_db()
+        self.assertEqual(sim.focusBody, 3)
+        self.assertEqual(sim.bodyPoints, original_body_points)
+
+        # Confirm Changes (/runForm/) must not alter focusBody even if focusedBody is posted
+        form_resp = self.client.post("/runForm/", {"simulationName": "Updated", "focusedBody": 2})
+        self.assertEqual(form_resp.status_code, 200)
+        engine = sim_views._getCachedEngine(self.user)
+        self.assertEqual(engine.simulationName, "Updated")
+        self.assertEqual(engine.focusBody, 3)
+
+        # Invalid or out-of-range focusBody payloads return 400 with current focus state and do not mutate engine
+        for bad_payload in ({}, {"focusBody": "abc"}, {"focusBody": -2}, {"focusBody": 99}):
+            bad_resp = self.client.post("/focus/", bad_payload)
+            self.assertEqual(bad_resp.status_code, 400)
+            bad_json = bad_resp.json()
+            self.assertEqual(bad_json["focusBody"], 3)
+            self.assertEqual(bad_json["focusBodyName"], "The Earth")
+            self.assertIn("focusChoices", bad_json)
+            self.assertEqual(sim_views._getCachedEngine(self.user).focusBody, 3)
+
+        # Resetting focus to -1 ("None") works cleanly
+        none_resp = self.client.post("/focus/", {"focusBody": -1})
+        self.assertEqual(none_resp.status_code, 200)
+        none_payload = none_resp.json()
+        self.assertEqual(none_payload["focusBody"], -1)
+        self.assertEqual(none_payload["focusBodyName"], "None")
+        sim.refresh_from_db()
+        self.assertEqual(sim.focusBody, -1)
 
 
 class OrbitHistoryTests(TestCase):
@@ -1217,9 +1274,13 @@ class PlanFixesRegressionTests(TestCase):
         sentinel_hist._marker = "untouched"
         cache.set(history_key, sentinel_hist, timeout=3600)
 
-        focus_resp = self.client.post("/focus/")
+        focus_resp = self.client.post("/focus/", {"focusBody": 3})
         self.assertEqual(focus_resp.status_code, 200)
+        self.assertEqual(focus_resp.json()["focusBody"], 3)
         self.assertEqual(getattr(cache.get(history_key), "_marker", None), "untouched")
+        sim.refresh_from_db()
+        self.assertEqual(sim.focusBody, 3)
+        self.assertEqual(sim.bodyPoints, original_body_points)
 
         run_form_resp = self.client.post(
             "/runForm/",

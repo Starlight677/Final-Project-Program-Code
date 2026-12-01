@@ -198,17 +198,13 @@ def _getDisplayMetrics(sim):
     }
 
 
-def _buildSimulationForm(simulationName, engine, includeFocusBody=False):
+def _buildSimulationForm(simulationName, engine):
     initial = {
         "simulationName": simulationName,
         "simulationSize": engine.simulationSize,
         "simulationTimePerUpdate": (engine.ticksPerPageUpdate * engine.secondsPerSimulationTick) / SECONDS_PER_DAY,
     }
-    bodyChoices = None
-    if includeFocusBody:
-        bodyChoices = _getBodyChoices(engine)
-        initial["focusedBody"] = engine.focusBody
-    return SimulationNameForm(None, initial=initial, body_choices=bodyChoices)
+    return SimulationNameForm(None, initial=initial)
 
 
 def _stepSimulationEngine(engine, reverseSimulation=0, dontRunSimulation=0):
@@ -454,13 +450,15 @@ def runSimulation(request, dontRunSimulation=0):
         drawGraph=True,
         historyDirty=(dontRunSimulation == 0),
     )
-    infoForm = _buildSimulationForm(engine.simulationName, engine, includeFocusBody=True)
+    infoForm = _buildSimulationForm(engine.simulationName, engine)
 
     return render(request, "RunSimulationPage.html", {
         **_getDisplayMetrics(engine),
         "isSimulationInReverse": isReverse,
         "simulationName": engine.simulationName,
+        "focusBody": engine.focusBody,
         "focusBodyName": engine.focusBodyName,
+        "focusChoices": _getBodyChoices(engine),
         "infoForm": infoForm,
     })
 
@@ -502,13 +500,40 @@ def changeSimulationFocus(request):
     if engine is None:
         return JsonResponse({"error": "No active simulation"}, status=400)
 
-    engine.focusBody += 1
+    rawFocusBody = request.POST.get("focusBody")
+    try:
+        focusBody = int(rawFocusBody)
+    except (TypeError, ValueError):
+        return JsonResponse({
+            "error": "Invalid focused body selection",
+            "focusBody": engine.focusBody,
+            "focusBodyName": engine.focusBodyName,
+            "focusChoices": _getBodyChoices(engine),
+        }, status=400)
+
+    if focusBody < -1 or focusBody >= len(engine.listOfBodies):
+        return JsonResponse({
+            "error": "Focused body selection out of range",
+            "focusBody": engine.focusBody,
+            "focusBodyName": engine.focusBodyName,
+            "focusChoices": _getBodyChoices(engine),
+        }, status=400)
+
+    engine.focusBody = focusBody
     engine.updateFocusPoint()
-    _saveSessionState(request, engine, saveToDb=False, drawGraph=True, historyDirty=False)
+    _saveSessionState(
+        request,
+        engine,
+        saveToDb=bool(request.session.get("selectedSimulationId")),
+        drawGraph=True,
+        historyDirty=False,
+        metadataOnlyDb=True,
+    )
 
     return JsonResponse({
         "focusBody": engine.focusBody,
         "focusBodyName": engine.focusBodyName,
+        "focusChoices": _getBodyChoices(engine),
     })
 
 
@@ -519,7 +544,7 @@ def processRunForm(request, isCreating=0):
     if engine is None:
         return JsonResponse({"error": "No active simulation"}, status=400)
 
-    runForm = SimulationNameForm(request.POST, body_choices=_getBodyChoices(engine))
+    runForm = SimulationNameForm(request.POST)
     if not runForm.is_valid():
         return JsonResponse({"error": _formatFormErrors(runForm)}, status=400)
 
@@ -531,11 +556,6 @@ def processRunForm(request, isCreating=0):
     if cleaned.get("simulationTimePerUpdate") is not None and engine.secondsPerSimulationTick > 0:
         adjustedSeconds = round(cleaned["simulationTimePerUpdate"] * SECONDS_PER_DAY)
         engine.ticksPerPageUpdate = max(1, round(adjustedSeconds / engine.secondsPerSimulationTick))
-
-    focusedBodyVal = cleaned.get("focusedBody")
-    if focusedBodyVal not in (None, ""):
-        engine.focusBody = int(focusedBodyVal)
-        engine.updateFocusPoint()
 
     _saveSessionState(
         request,
@@ -552,8 +572,6 @@ def processRunForm(request, isCreating=0):
         "daysPerTick": metrics["daysPerTick"],
         "simulationSizeAU": metrics["simulationSizeAU"],
         "simulationSizeKM": metrics["simulationSizeKM"],
-        "focusBody": engine.focusBody,
-        "focusBodyName": engine.focusBodyName,
     })
 
 
