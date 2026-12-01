@@ -730,6 +730,63 @@ class ViewAndSecurityTests(TestCase):
         self.assertNotContains(forced_create, "Madman&#x27;s Halo System")
         self.assertRedirects(self.client.get("/create/5/"), "/create/")
 
+    def test_load_page_empty_state_when_no_saved_simulations(self):
+        self.assertEqual(StoredSimulation.objects.filter(user=self.user).count(), 0)
+
+        load_resp = self.client.get("/load/")
+        self.assertEqual(load_resp.status_code, 200)
+        self.assertFalse(load_resp.context["hasSimulations"])
+        self.assertEqual(load_resp.context["allSimulations"], [])
+        self.assertTrue(
+            all(field.disabled for field in load_resp.context["infoForm"].fields.values())
+        )
+        self.assertContains(load_resp, "No simulations found")
+        self.assertContains(load_resp, "No simulations found.")
+        self.assertContains(
+            load_resp,
+            '<button type="button" class="choice-item" disabled aria-disabled="true">',
+        )
+        self.assertContains(
+            load_resp,
+            '<input type="submit" value="Confirm Changes" disabled aria-disabled="true">',
+        )
+        self.assertContains(
+            load_resp,
+            '<button type="button" class="nav-btn" disabled aria-disabled="true">',
+        )
+        self.assertContains(load_resp, "Return to Main Menu")
+        self.assertNotContains(load_resp, 'src="/sim-image/"')
+        self.assertNotContains(load_resp, 'bindAjaxForm("#infoForm"')
+
+        # Out-of-range load index with no saved simulations redirects cleanly to /load/
+        self.assertRedirects(self.client.get("/load/2/"), "/load/")
+
+        # Visiting /load/ with 0 saved simulations clears any stale unsaved /create/ cache
+        self.client.get("/create/")
+        self.assertEqual(self.client.get("/sim-image/").status_code, 200)
+        cleared_load = self.client.get("/load/")
+        self.assertEqual(cleared_load.status_code, 200)
+        self.assertNotIn("selectedSimulationId", self.client.session)
+        self.assertEqual(self.client.get("/sim-image/").status_code, 404)
+        self.assertEqual(
+            self.client.post("/runForm/", {"simulationName": "Should Fail"}).status_code,
+            400,
+        )
+
+        # Once a simulation is saved, /load/ renders normally with enabled controls
+        self.client.get("/create/")
+        save_resp = self.client.post("/save/")
+        self.assertEqual(save_resp.status_code, 200)
+        populated_load = self.client.get("/load/")
+        self.assertEqual(populated_load.status_code, 200)
+        self.assertTrue(populated_load.context["hasSimulations"])
+        self.assertEqual(len(populated_load.context["allSimulations"]), 1)
+        self.assertTrue(
+            all(not field.disabled for field in populated_load.context["infoForm"].fields.values())
+        )
+        self.assertContains(populated_load, 'src="/sim-image/"')
+        self.assertContains(populated_load, 'bindAjaxForm("#infoForm"')
+
 
 class OrbitHistoryTests(TestCase):
     def test_non_dict_fallback_reset_and_body_alignment(self):

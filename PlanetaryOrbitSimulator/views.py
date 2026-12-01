@@ -342,7 +342,28 @@ def createPage(request, templateIndex=0):
 @login_required(login_url="/login/")
 def loadingPage(request, saveIndex=0):
     allSimulations = list(StoredSimulation.objects.filter(user=request.user).order_by("pk"))
-    if not allSimulations or not (0 <= saveIndex < len(allSimulations)):
+    if not allSimulations:
+        if saveIndex != 0:
+            return redirect("/load/")
+        request.session.pop("selectedSimulationId", None)
+        cache.delete_many([
+            _engineCacheKey(request.user),
+            _historyCacheKey(request.user),
+            _imageCacheKey(request.user),
+        ])
+        infoForm = SimulationNameForm()
+        for field in infoForm.fields.values():
+            field.disabled = True
+        return render(request, "LoadSystemPage.html", {
+            "allSimulations": [],
+            "hasSimulations": False,
+            "saveIndex": None,
+            "name": "",
+            "infoForm": infoForm,
+            "daysElapsed": None,
+        })
+
+    if not (0 <= saveIndex < len(allSimulations)):
         return redirect("/")
 
     selectedSimulation = allSimulations[saveIndex]
@@ -357,6 +378,7 @@ def loadingPage(request, saveIndex=0):
 
     return render(request, "LoadSystemPage.html", {
         "allSimulations": allSimulations,
+        "hasSimulations": True,
         "saveIndex": saveIndex,
         "name": selectedSimulation.name,
         "infoForm": infoForm,
