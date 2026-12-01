@@ -1,45 +1,8 @@
 {% extends 'page_template.html' %}
 
-{% block extra_styles %}
-<style>
-    .btn-edit { top: 85vh; left: 14vw; }
-    .btn-focus { top: 70vh; left: 75vw; }
-    .btn-start { top: 70vh; left: 87vw; }
-    .btn-reverse { top: 85vh; left: 75vw; }
-    .btn-stop { top: 85vh; left: 87vw; }
-</style>
-{% endblock %}
-
 {% block content %}
-    <button class="nav-btn btn-menu" id="menuButton">
-        Return to Main Menu
-    </button>
-
-    <button class="nav-btn btn-start" id="startButton">
-        Start Simulation
-    </button>
-
-    <button class="nav-btn btn-stop" id="stopButton">
-        Stop Simulation
-    </button>
-
-    <button class="nav-btn btn-reverse" id="reverseButton">
-        Reverse Simulation Direction
-    </button>
-
-    <button class="nav-btn btn-focus" id="focusButton">
-        Focus Next Body
-    </button>
-
-    <button class="nav-btn btn-edit" id="editButton">
-        Edit Simulation
-    </button>
-
-    <div class="simulation-image-box">
-        <img src="/sim-image/" id="simImage" alt="Simulation plot">
-    </div>
-
-    <div class="panel panel-left">
+<div class="workspace-layout">
+    <div class="panel workspace-left">
         <h3>Simulation Information:</h3>
         <p id="nameBox">Simulation Name: {{ simulationName }}</p>
         <p id="displaySizeBox">Simulation Display Size: {{ simulationSizeKM }}km / {{ simulationSizeAU }}AU</p>
@@ -49,12 +12,47 @@
         <p id="reverseBox">Simulation Iteration Reversed: {{ isSimulationInReverse }}</p>
     </div>
 
-    <form class="panel panel-right" action="" method="post" id="submitForm">
+    <div class="simulation-image-box">
+        <img src="/sim-image/" id="simImage" alt="Simulation plot">
+    </div>
+
+    <form class="panel workspace-right" action="" method="post" id="submitForm">
         <h2>Modify Simulation Values:</h2>
         {% csrf_token %}
         {{ infoForm }}
         <input id="submitFormButton" type="submit" value="Confirm Changes">
     </form>
+
+    <div class="action-bar">
+        <div class="action-group">
+            <button class="nav-btn" id="menuButton">
+                Return to Main Menu
+            </button>
+
+            <button class="nav-btn" id="editButton">
+                Edit Simulation
+            </button>
+        </div>
+
+        <div class="action-group">
+            <button class="nav-btn" id="focusButton">
+                Focus Next Body
+            </button>
+
+            <button class="nav-btn" id="reverseButton">
+                Reverse Simulation Direction
+            </button>
+
+            <button class="nav-btn" id="startButton">
+                Start Simulation
+            </button>
+
+            <button class="nav-btn is-active" id="stopButton">
+                Stop Simulation
+            </button>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_scripts %}
@@ -65,7 +63,6 @@
     let tickTimer = null;
     let actionQueue = Promise.resolve();
     let queueGeneration = 0;
-    $("#stopButton").css("background", "grey");
 
     function updateFocusUI(data) {
         if (data.focusBodyName !== undefined) {
@@ -113,7 +110,7 @@
                 enqueue(sendTick);
             }, 50);
         } else {
-            $("#startButton").css("background", "");
+            $("#startButton").removeClass("is-active");
         }
     }
 
@@ -227,8 +224,8 @@
         isRunning = false;
         clearTimeout(tickTimer);
         tickTimer = null;
-        $("#stopButton").css("background", "grey");
-        if (pendingCount === 0) $("#startButton").css("background", "");
+        $("#stopButton").addClass("is-active");
+        if (pendingCount === 0) $("#startButton").removeClass("is-active");
         enqueue(sendSave);
     });
 
@@ -238,14 +235,15 @@
         isRunning = true;
         clearTimeout(tickTimer);
         tickTimer = null;
-        $("#stopButton").css("background", "");
-        $("#startButton").css("background", "grey");
+        $("#stopButton").removeClass("is-active");
+        $("#startButton").addClass("is-active");
         enqueue(sendTick);
     });
 
     $("#reverseButton").on("click", (e) => {
         e.preventDefault();
         isReversing = !isReversing;
+        $("#reverseButton").toggleClass("is-active", isReversing);
         $("#reverseBox").text("Simulation Iteration Reversed: " + (isReversing ? "Yes" : "No"));
     });
 </script>

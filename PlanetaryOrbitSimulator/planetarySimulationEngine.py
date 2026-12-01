@@ -10,6 +10,7 @@ matplotlib.rcParams["agg.path.chunksize"] = 10000
 
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
+from matplotlib.ticker import MaxNLocator
 import numpy as np
 
 logger = logging.getLogger(__name__)
@@ -328,15 +329,16 @@ class PlanetarySimulationEngine:
             -self.simulationSize + self.focusPoint[1],
             self.simulationSize + self.focusPoint[1],
         )
-        pixelSizeAU = (2.0 * self.simulationSize) / 550.0 if self.simulationSize > 0 else 0.0
+        pixelSizeAU = (2.0 * self.simulationSize) / 738.0 if self.simulationSize > 0 else 0.0
         return viewBounds, pixelSizeAU
 
     def renderGraphBytes(self, backgroundColour="black", graphColour="white"):
         """Render the current orbital state and trails to PNG bytes using OO Matplotlib."""
         self.updateFocusPoint()
 
-        fig = Figure(figsize=(6.9, 6.9))
+        fig = Figure(figsize=(7.2, 7.2), dpi=125)
         FigureCanvasAgg(fig)
+        fig.subplots_adjust(left=0.14, right=0.96, top=0.96, bottom=0.11)
         ax = fig.add_subplot(111)
         fig.set_facecolor(backgroundColour)
         ax.set_facecolor(backgroundColour)
@@ -344,7 +346,7 @@ class PlanetarySimulationEngine:
 
         for spine in ax.spines.values():
             spine.set_color(graphColour)
-        ax.tick_params(axis="both", colors=graphColour)
+        ax.tick_params(axis="both", colors=graphColour, labelsize=11)
         ax.xaxis.label.set_color(graphColour)
         ax.yaxis.label.set_color(graphColour)
 
@@ -352,9 +354,11 @@ class PlanetarySimulationEngine:
 
         ax.set_xlim(viewBounds[0], viewBounds[1])
         ax.set_ylim(viewBounds[2], viewBounds[3])
-        ax.set_xlabel("Distance (AU)")
-        ax.set_ylabel("Distance (AU)")
-        ax.grid(True)
+        ax.set_xlabel("Distance (AU)", fontsize=12)
+        ax.set_ylabel("Distance (AU)", fontsize=12)
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=6))
+        ax.yaxis.set_major_locator(MaxNLocator(nbins=6))
+        ax.grid(True, alpha=0.35)
 
         refSliceCache = {}
         for bodyIndex in range(len(self.listOfBodies) - 1, -1, -1):

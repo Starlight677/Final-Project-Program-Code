@@ -1,37 +1,8 @@
 {% extends 'page_template.html' %}
 
-{% block extra_styles %}
-<style>
-    .btn-run { top: 85vh; left: 14vw; }
-    .btn-prev { top: 85vh; left: 75vw; }
-    .btn-next { top: 85vh; left: 87vw; }
-    .edit-info { top: 10vh; }
-    .edit-body { top: 10vh; height: 60vh; }
-</style>
-{% endblock %}
-
 {% block content %}
-    <button class="nav-btn btn-menu" onclick="window.location.href='/'">
-        Return to Main Menu
-    </button>
-
-    <button class="nav-btn btn-next" id="nextBodyButton">
-        Next Body
-    </button>
-
-    <button class="nav-btn btn-prev" onclick="window.location.href='/edit/{{ lastBody }}/'">
-        Previous Body
-    </button>
-
-    <button class="nav-btn btn-run" onclick="window.location.href='/run/1/'">
-        Run Simulation
-    </button>
-
-    <div class="simulation-image-box">
-        <img src="/sim-image/" alt="This image has failed to load." id="simImage">
-    </div>
-
-    <div class="panel panel-left edit-info">
+<div class="workspace-layout">
+    <div class="panel workspace-left">
         <h2>Simulation Information:</h2>
         <p>Simulation Name: {{ simulationName }}</p>
         <p>Simulation Display Size: {{ simulationSizeKM }}km / {{ simulationSizeAU }}AU</p>
@@ -40,12 +11,39 @@
         <p id="focusBodyBox">Focused Body: {{ focusBodyName }}</p>
     </div>
 
-    <form class="panel panel-right edit-body" action="" method="post" id="bodyForm">
+    <div class="simulation-image-box">
+        <img src="/sim-image/" alt="This image has failed to load." id="simImage">
+    </div>
+
+    <form class="panel workspace-right" action="" method="post" id="bodyForm">
         <h2>Body Values:</h2>
         {% csrf_token %}
         {{ detailsForm }}
         <input type="submit" value="Confirm Changes">
     </form>
+
+    <div class="action-bar">
+        <div class="action-group">
+            <button class="nav-btn" onclick="window.location.href='/'">
+                Return to Main Menu
+            </button>
+
+            <button class="nav-btn" onclick="window.location.href='/run/1/'">
+                Run Simulation
+            </button>
+        </div>
+
+        <div class="action-group">
+            <button class="nav-btn" onclick="window.location.href='/edit/{{ lastBody }}/'">
+                Previous Body
+            </button>
+
+            <button class="nav-btn" id="nextBodyButton">
+                Next Body
+            </button>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_scripts %}

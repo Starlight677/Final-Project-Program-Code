@@ -1,37 +1,47 @@
 {% extends 'page_template.html' %}
 
 {% block content %}
-    <button class="nav-btn btn-menu" onclick="window.location.href='/'">
-        Return to Main Menu
-    </button>
-
-    <button class="nav-btn btn-action-right" onclick="window.location.href='/run/1/'">
-        Run Simulation
-    </button>
+<div class="workspace-layout">
+    <div class="panel workspace-left">
+        <h2>Saved Simulations:</h2>
+        <ul class="choice-list">
+            {% for simulation in allSimulations %}
+                <li>
+                    <button class="choice-item{% if forloop.counter0 == saveIndex %} selected{% endif %}"
+                            onclick="window.location.href='/load/{{ forloop.counter0 }}/'">
+                        {{ simulation.name }}
+                    </button>
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
 
     <div class="simulation-image-box">
         <img src="/sim-image/" alt="This image has failed to load." id="simImage">
     </div>
 
-    <ul class="choice-list">
-        <li><h2 style="color:white">Saved Simulations:</h2></li>
-        {% for simulation in allSimulations %}
-            <li>
-                <button class="choice-item{% if forloop.counter0 == saveIndex %} selected{% endif %}"
-                        onclick="window.location.href='/load/{{ forloop.counter0 }}/'">
-                    {{ simulation.name }}
-                </button>
-            </li>
-        {% endfor %}
-    </ul>
-
-    <form class="panel panel-right" action="" method="post" id="infoForm">
+    <form class="panel workspace-right" action="" method="post" id="infoForm">
         <h2>Simulation Information:</h2>
         {% csrf_token %}
         {{ infoForm }}
         <p>Simulation Days Elapsed: {{ daysElapsed }}</p>
         <input type="submit" value="Confirm Changes">
     </form>
+
+    <div class="action-bar">
+        <div class="action-group">
+            <button class="nav-btn" onclick="window.location.href='/'">
+                Return to Main Menu
+            </button>
+        </div>
+
+        <div class="action-group">
+            <button class="nav-btn" onclick="window.location.href='/run/1/'">
+                Run Simulation
+            </button>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_scripts %}
