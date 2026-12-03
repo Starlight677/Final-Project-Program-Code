@@ -17,7 +17,7 @@
     </div>
 
     <div class="simulation-image-box">
-        <img src="/sim-image/" alt="This image has failed to load." id="simImage">
+        {% include '_sim_image_frame.html' %}
     </div>
 
     <form class="panel workspace-right" action="" method="post" id="submitForm">
@@ -46,6 +46,7 @@
 
 {% block extra_scripts %}
 <script>
+    initSimZoom({ initialSize: Number("{{ simulationSize|stringformat:'r' }}") });
     bindAjaxForm("#submitForm", "/runForm/1/");
 </script>
 {% endblock %}

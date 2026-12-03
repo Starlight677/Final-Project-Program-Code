@@ -26,7 +26,7 @@
 
     <div class="simulation-image-box">
         {% if hasSimulations %}
-            <img src="/sim-image/" alt="This image has failed to load." id="simImage">
+            {% include '_sim_image_frame.html' %}
         {% else %}
             <div class="empty-preview-box" role="status" aria-live="polite">
                 No simulations found
@@ -70,6 +70,7 @@
 {% block extra_scripts %}
 {% if hasSimulations %}
 <script>
+    initSimZoom({ initialSize: Number("{{ simulationSize|stringformat:'r' }}") });
     bindAjaxForm("#infoForm", "/runForm/", function(data) {
         if (data.simulationName) {
             $(".choice-item.selected").text(data.simulationName);

@@ -5,14 +5,14 @@
     <div class="panel workspace-left">
         <h2>Simulation Information:</h2>
         <p>Simulation Name: {{ simulationName }}</p>
-        <p>Simulation Display Size: {{ simulationSizeKM }}km / {{ simulationSizeAU }}AU</p>
+        <p id="displaySizeBox">Simulation Display Size: {{ simulationSizeKM }}km / {{ simulationSizeAU }}AU</p>
         <p>Days Per Simulation Tick: {{ daysPerTick }}</p>
         <p>Simulation Days Elapsed: {{ daysElapsed }}</p>
         <p id="focusBodyBox">Focused Body: {{ focusBodyName }}</p>
     </div>
 
     <div class="simulation-image-box">
-        <img src="/sim-image/" alt="This image has failed to load." id="simImage">
+        {% include '_sim_image_frame.html' %}
     </div>
 
     <form class="panel workspace-right" action="" method="post" id="bodyForm">
@@ -52,6 +52,7 @@
     $("#nextBodyButton").on("click", function() {
         window.location.href = nextBodyUrl;
     });
+    initSimZoom({ initialSize: Number("{{ simulationSize|stringformat:'r' }}") });
     bindAjaxForm("#bodyForm", "/editForm/{{ selectedBody }}/", function(data) {
         if (data.focusBodyName !== undefined) {
             $("#focusBodyBox").text("Focused Body: " + data.focusBodyName);

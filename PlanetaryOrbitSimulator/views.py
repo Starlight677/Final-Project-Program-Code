@@ -206,6 +206,14 @@ def _getDisplayMetrics(sim):
     }
 
 
+def _getZoomViewerContext(request, engine):
+    bgStyle, _ = _getStylePreferences(request)
+    return {
+        "simulationSize": engine.simulationSize,
+        "graphBackground": {"black": "black", "white": "white", "none": "transparent"}.get(bgStyle, "black"),
+    }
+
+
 def _buildSimulationForm(simulationName, engine):
     initial = {
         "simulationName": simulationName,
@@ -344,6 +352,7 @@ def createPage(request, templateIndex=0):
     _saveSessionState(request, engine, saveToDb=False, drawGraph=True, historyDirty=True)
 
     return render(request, "NewSystemPage.html", {
+        **_getZoomViewerContext(request, engine),
         "templatesList": availableTemplates,
         "templateIndex": templateIndex,
         "form": form,
@@ -395,6 +404,7 @@ def loadingPage(request, saveIndex=0):
         "name": selectedSimulation.name,
         "infoForm": infoForm,
         **_getDisplayMetrics(engine),
+        **_getZoomViewerContext(request, engine),
     })
 
 
@@ -442,6 +452,7 @@ def editSimulationPage(request, selectedBody=0):
 
     return render(request, "editSystemPage.html", {
         **_getDisplayMetrics(engine),
+        **_getZoomViewerContext(request, engine),
         "selectedBody": selectedBody,
         "nextBody": min(selectedBody + 1, numBodies),
         "lastBody": max(selectedBody - 1, 0),
@@ -467,15 +478,12 @@ def runSimulation(request, dontRunSimulation=0):
         historyDirty=(dontRunSimulation == 0),
     )
     infoForm = _buildSimulationForm(engine.simulationName, engine)
-    bgStyle, _ = _getStylePreferences(request)
-    graphBackground = {"black": "black", "white": "white", "none": "transparent"}.get(bgStyle, "black")
 
     return render(request, "RunSimulationPage.html", {
         **_getDisplayMetrics(engine),
+        **_getZoomViewerContext(request, engine),
         "isSimulationInReverse": isReverse,
         "simulationName": engine.simulationName,
-        "simulationSize": engine.simulationSize,
-        "graphBackground": graphBackground,
         "focusBody": engine.focusBody,
         "focusBodyName": engine.focusBodyName,
         "focusChoices": _getBodyChoices(engine),

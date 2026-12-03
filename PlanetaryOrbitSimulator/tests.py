@@ -762,6 +762,8 @@ class ViewAndSecurityTests(TestCase):
         )
         self.assertContains(load_resp, "Return to Main Menu")
         self.assertNotContains(load_resp, 'src="/sim-image/"')
+        self.assertNotContains(load_resp, 'id="simImageFrame"')
+        self.assertNotContains(load_resp, 'initSimZoom({')
         self.assertNotContains(load_resp, 'bindAjaxForm("#infoForm"')
 
         # Out-of-range load index with no saved simulations redirects cleanly to /load/
@@ -847,32 +849,55 @@ class ViewAndSecurityTests(TestCase):
         self.assertEqual(sim.focusBody, -1)
 
     def test_zoom_endpoint_cache_only_and_run_page_wheel_zoom(self):
-        self.client.get("/create/0/")
+        # /create/ renders zoom viewer and /zoom/ stays cache-only without creating a DB row
+        create_resp = self.client.get("/create/0/")
+        self.assertEqual(create_resp.status_code, 200)
+        for token in ('id="simImageFrame"', 'id="simZoomViewport"', 'id="simZoomCanvas"', 'background-color: black;', 'initSimZoom({'):
+            self.assertContains(create_resp, token)
+        create_zoom = self.client.post("/zoom/", {"simulationSize": 1.25})
+        self.assertEqual(create_zoom.status_code, 200)
+        self.assertEqual(sim_views._getCachedEngine(self.user).simulationSize, 1.25)
+        self.assertEqual(StoredSimulation.objects.count(), 0)
+
         run_resp = self.client.get("/run/1/")
         self.assertEqual(run_resp.status_code, 200)
-        self.assertContains(run_resp, 'id="simImageFrame"')
-        self.assertContains(run_resp, 'id="simZoomViewport"')
-        self.assertContains(run_resp, 'id="simZoomCanvas"')
-        self.assertContains(run_resp, 'background-color: black;')
         self.assertContains(run_resp, 'addEventListener("wheel"')
         self.assertContains(run_resp, 'url: "/zoom/"')
 
-        for other_url in ("/create/", "/load/", "/edit/0/"):
-            other_resp = self.client.get(other_url)
-            self.assertEqual(other_resp.status_code, 200)
-            self.assertNotContains(other_resp, 'url: "/zoom/"')
+        for page_url in ("/run/1/", "/load/", "/edit/0/"):
+            page_resp = self.client.get(page_url)
+            self.assertEqual(page_resp.status_code, 200)
+            for token in ('id="simImageFrame"', 'id="simZoomViewport"', 'id="simZoomCanvas"', 'background-color: black;', 'initSimZoom({'):
+                self.assertContains(page_resp, token)
+            if page_url == "/edit/0/":
+                self.assertContains(page_resp, 'id="displaySizeBox"')
 
-        # Transparent Background style renders transparent zoom viewport background
+        # Transparent Background style renders transparent zoom viewport background across all four pages
         self.client.post("/settings/", {"styleIndex": 2})
-        transparent_run = self.client.get("/run/1/")
-        self.assertEqual(transparent_run.status_code, 200)
-        self.assertContains(transparent_run, 'background-color: transparent;')
+        for page_url in ("/create/", "/load/", "/edit/0/", "/run/1/"):
+            transparent_resp = self.client.get(page_url)
+            self.assertEqual(transparent_resp.status_code, 200)
+            self.assertContains(transparent_resp, 'background-color: transparent;')
         self.client.post("/settings/", {"styleIndex": 0})
 
-        # Re-open /run/1/ so active engine is from saved simulation
-        self.client.get("/run/1/")
+        # /load/0/ and /edit/0/ /zoom/ calls update cache only without mutating SQLite
         sim = StoredSimulation.objects.first()
         original_size = sim.simulationSize
+        self.client.get("/load/0/")
+        self.assertEqual(self.client.post("/zoom/", {"simulationSize": 1.5}).status_code, 200)
+        self.assertEqual(sim_views._getCachedEngine(self.user).simulationSize, 1.5)
+        sim.refresh_from_db()
+        self.assertEqual(sim.simulationSize, original_size)
+
+        self.client.get("/edit/0/")
+        self.assertEqual(self.client.post("/zoom/", {"simulationSize": 1.75}).status_code, 200)
+        self.assertEqual(sim_views._getCachedEngine(self.user).simulationSize, 1.75)
+        sim.refresh_from_db()
+        self.assertEqual(sim.simulationSize, original_size)
+
+        # Re-open /load/0/ and /run/1/ so active engine resets to saved simulation
+        self.client.get("/load/0/")
+        self.client.get("/run/1/")
         original_image = cache.get(sim_views._imageCacheKey(self.user))
 
         history_key = sim_views._historyCacheKey(self.user)
