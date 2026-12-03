@@ -27,7 +27,7 @@
     </div>
 
     <div class="simulation-image-box">
-        <img src="/sim-image/" id="simImage" alt="Simulation plot">
+        {% include '_sim_image_frame.html' %}
     </div>
 
     <div class="panel workspace-right">
@@ -158,13 +158,18 @@
             });
     }
 
+    const simZoom = initSimZoom({
+        initialSize: Number("{{ simulationSize|stringformat:'r' }}"),
+        enqueue
+    });
+
     function sendTick() {
         return ajaxPromise({
             url: `/update/${isReversing ? 1 : 0}/`,
             type: "post",
             headers: { "X-CSRFToken": getCsrfToken() },
             success: (data) => {
-                refreshSimImage();
+                simZoom.refreshImage();
                 $("#daysElapsedBox").text("Simulation Days Elapsed: " + data.daysElapsed);
                 $("#reverseBox").text("Simulation Iteration Reversed: " + data.isSimulationInReverse);
                 updateFocusUI(data);
@@ -172,6 +177,7 @@
             error: (xhr) => {
                 isRunning = false;
                 pendingFocusUpdates = 0;
+                simZoom.resetQueueState();
                 queueGeneration++;
                 clearTimeout(tickTimer);
                 tickTimer = null;
@@ -189,7 +195,7 @@
             data: { focusBody },
             success: (data) => {
                 pendingFocusUpdates = Math.max(0, pendingFocusUpdates - 1);
-                refreshSimImage();
+                simZoom.refreshImage();
                 updateFocusUI(data);
             },
             error: (xhr) => {
@@ -209,9 +215,7 @@
             headers: { "X-CSRFToken": getCsrfToken() },
             data: formData,
             success: (data) => {
-                refreshSimImage();
                 $("#nameBox").text("Simulation Name: " + data.simulationName);
-                $("#displaySizeBox").text("Simulation Display Size: " + data.simulationSizeKM + "km / " + data.simulationSizeAU + "AU");
                 $("#daysPerTickBox").text("Days Per Simulation Tick: " + data.daysPerTick);
             },
             error: (xhr) => alert(xhr.responseJSON?.error || "Error in updating form.")

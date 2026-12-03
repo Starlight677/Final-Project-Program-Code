@@ -4,12 +4,14 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="d071fc40-22ed-46e2-977b-dded7baf679a" name="Changes" comment="Changed the behaviour of pressing the Load Existing Systems button when no simulations are stored - now loads greyed out version of page.">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+    <list default="true" id="d071fc40-22ed-46e2-977b-dded7baf679a" name="Changes" comment="Expanded scroll zoom to the other pages.">
       <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/forms.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/forms.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/tests.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/tests.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/views.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/views.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Templates/LoadSystemPage.html" beforeDir="false" afterPath="$PROJECT_DIR$/Templates/LoadSystemPage.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Templates/NewSystemPage.html" beforeDir="false" afterPath="$PROJECT_DIR$/Templates/NewSystemPage.html" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/Templates/RunSimulationPage.html" beforeDir="false" afterPath="$PROJECT_DIR$/Templates/RunSimulationPage.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Templates/page_template.html" beforeDir="false" afterPath="$PROJECT_DIR$/Templates/page_template.html" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -19,8 +21,8 @@
   <component name="FileTemplateManagerImpl">
     <option name="RECENT_TEMPLATES">
       <list>
-        <option value="Python Script" />
         <option value="HTML File" />
+        <option value="Python Script" />
       </list>
     </option>
   </component>
@@ -46,61 +48,61 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.1251289786383627" />
-      <entry key="MS500" value="2.3599234989627558" />
-      <entry key="S2" value="6.009170140947547" />
-      <entry key="S5" value="12.502550170902692" />
-      <entry key="S10" value="21.177063467362693" />
-      <entry key="S30" value="35.88258099790165" />
-      <entry key="S60" value="42.11759256002799" />
-      <entry key="M2" value="46.51503872527493" />
-      <entry key="M5" value="55.34042561285517" />
-      <entry key="M10" value="64.57214060905396" />
-      <entry key="M15" value="70.22913974079528" />
-      <entry key="M30" value="82.66927748592038" />
-      <entry key="H1" value="105.05795408757544" />
-      <entry key="H2" value="159.70514817677116" />
-      <entry key="H4" value="258.96193005305776" />
-      <entry key="D1" value="482.6360505916875" />
-      <entry key="W1" value="547.9790981624782" />
+      <entry key="MS100" value="1.077036430642452" />
+      <entry key="MS500" value="2.4011718232164454" />
+      <entry key="S2" value="6.623488376792945" />
+      <entry key="S5" value="10.516648638088004" />
+      <entry key="S10" value="12.80644952161048" />
+      <entry key="S30" value="14.81141245199571" />
+      <entry key="S60" value="15.388407013944384" />
+      <entry key="M2" value="15.689730576990442" />
+      <entry key="M5" value="15.875194329309405" />
+      <entry key="M10" value="16.13897786680852" />
+      <entry key="M15" value="17.71918734025603" />
+      <entry key="M30" value="33.794541429011964" />
+      <entry key="H1" value="82.17264255805384" />
+      <entry key="H2" value="168.55926933778485" />
+      <entry key="H4" value="299.06825920221337" />
+      <entry key="D1" value="616.253795013727" />
+      <entry key="W1" value="717.8790436956346" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
       <entry key="MS500" value="0.0" />
       <entry key="S2" value="0.0" />
-      <entry key="S5" value="0.0" />
-      <entry key="S10" value="0.0" />
-      <entry key="S30" value="0.0" />
-      <entry key="S60" value="0.0" />
-      <entry key="M2" value="0.0" />
-      <entry key="M5" value="0.0" />
-      <entry key="M10" value="0.0" />
-      <entry key="M15" value="0.0" />
-      <entry key="M30" value="0.0" />
-      <entry key="H1" value="0.0" />
-      <entry key="H2" value="0.0" />
-      <entry key="H4" value="0.0" />
-      <entry key="D1" value="0.0" />
-      <entry key="W1" value="0.0" />
+      <entry key="S5" value="2.0044369466886818E-306" />
+      <entry key="S10" value="1.4157813908553078E-153" />
+      <entry key="S30" value="1.123046931009049E-51" />
+      <entry key="S60" value="3.4092863964043896E-26" />
+      <entry key="M2" value="2.1755383952765292E-13" />
+      <entry key="M5" value="1.4909646464630365E-5" />
+      <entry key="M10" value="0.007169331655426038" />
+      <entry key="M15" value="0.0578934886490053" />
+      <entry key="M30" value="0.4762688089386062" />
+      <entry key="H1" value="1.3765075187890987" />
+      <entry key="H2" value="2.3448689081056555" />
+      <entry key="H4" value="3.062057496344208" />
+      <entry key="D1" value="3.8256767666985096" />
+      <entry key="W1" value="3.974616211432434" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="1.0868341450096972" />
-      <entry key="MS500" value="2.343761670919042" />
-      <entry key="S2" value="5.995151258019367" />
-      <entry key="S5" value="12.490995378067337" />
-      <entry key="S10" value="21.16832429948337" />
-      <entry key="S30" value="35.87821979972468" />
-      <entry key="S60" value="42.11512177162298" />
-      <entry key="M2" value="46.51370497238071" />
-      <entry key="M5" value="55.33982031004261" />
-      <entry key="M10" value="64.5718003502586" />
-      <entry key="M15" value="70.2288929372848" />
-      <entry key="M30" value="82.66910777179137" />
-      <entry key="H1" value="105.05776846797586" />
-      <entry key="H2" value="159.704900403589" />
-      <entry key="H4" value="258.9616690534064" />
-      <entry key="D1" value="482.6359571479598" />
-      <entry key="W1" value="547.979082753505" />
+      <entry key="MS100" value="1.053842935007304" />
+      <entry key="MS500" value="2.3875120501654417" />
+      <entry key="S2" value="6.613748218429639" />
+      <entry key="S5" value="10.510453841692936" />
+      <entry key="S10" value="12.802657066552184" />
+      <entry key="S30" value="14.809941927620942" />
+      <entry key="S60" value="15.387641783642144" />
+      <entry key="M2" value="15.689340114020832" />
+      <entry key="M5" value="15.87505068897584" />
+      <entry key="M10" value="16.14597427261623" />
+      <entry key="M15" value="17.77654930733572" />
+      <entry key="M30" value="34.26892502762707" />
+      <entry key="H1" value="83.54651299604998" />
+      <entry key="H2" value="170.90185988244522" />
+      <entry key="H4" value="302.1287418281802" />
+      <entry key="D1" value="620.0790938618918" />
+      <entry key="W1" value="721.8536014795103" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -111,31 +113,32 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;DefaultHtmlFileTemplate&quot;: &quot;HTML File&quot;,
-    &quot;Django Server.Final Project Program.executor&quot;: &quot;Run&quot;,
-    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
-    &quot;Python.main.executor&quot;: &quot;Run&quot;,
-    &quot;Python.twobodytesting.executor&quot;: &quot;Run&quot;,
-    &quot;RunOnceActivity.OpenDjangoStructureViewOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;Extensive-Overwrite&quot;,
-    &quot;last_opened_file_path&quot;: &quot;C:/Users/mcleo/OneDrive/Documents/ARU Year 4/Final Project/Final Project Program&quot;,
-    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
-    &quot;node.js.detected.package.jshint&quot;: &quot;true&quot;,
-    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
-    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
-    &quot;node.js.selected.package.jshint&quot;: &quot;&quot;,
-    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
-    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
-    &quot;python.packages.toolwindow.project.migrated.to.right.top.v2&quot;: &quot;true&quot;,
-    &quot;settings.editor.selected.configurable&quot;: &quot;com.intellij.python.django.customization.DjangoModulesConfigurable&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "DefaultHtmlFileTemplate": "HTML File",
+    "Django Server.Final Project Program.executor": "Run",
+    "Django tests.Test: PlanetaryOrbitSimulator.manualTests.SimulationsTests.testSystemCollapse.executor": "Run",
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "Python.main.executor": "Run",
+    "Python.twobodytesting.executor": "Run",
+    "RunOnceActivity.OpenDjangoStructureViewOnStart": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "git-widget-placeholder": "Extensive-Overwrite",
+    "last_opened_file_path": "C:/Users/mcleo/OneDrive/Documents/ARU Year 4/Final Project/Final Project Program",
+    "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.jshint": "true",
+    "node.js.detected.package.tslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.jshint": "",
+    "node.js.selected.package.tslint": "(autodetect)",
+    "nodejs_package_manager_path": "npm",
+    "python.packages.toolwindow.project.migrated.to.right.top.v2": "true",
+    "settings.editor.selected.configurable": "com.intellij.python.django.customization.DjangoModulesConfigurable"
   }
-}</component>
+}]]></component>
   <component name="RecentsManager">
     <key name="MoveFile.RECENT_KEYS">
       <recent name="C:\Users\mcleo\OneDrive\Documents\ARU Year 4\Final Project\Final Project Program\PlanetaryOrbitSimulator" />
@@ -145,7 +148,30 @@
       <recent name="C:\Users\mcleo\OneDrive\Documents\ARU Year 4\Final Project\Final Project Program\media" />
     </key>
   </component>
-  <component name="RunManager">
+  <component name="RunManager" selected="Django Server.Final Project Program">
+    <configuration name="Test: PlanetaryOrbitSimulator.manualTests.SimulationsTests.testSystemCollapse" type="DjangoTestsConfigurationType" temporary="true">
+      <module name="Final Project Program" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <envs>
+        <env name="PYTHONUNBUFFERED" value="1" />
+      </envs>
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="" />
+      <option name="IS_MODULE_SDK" value="true" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
+      <option name="RUN_TOOL" value="" />
+      <option name="RUN_AS_SCRIPT" value="" />
+      <option name="TARGET" value="PlanetaryOrbitSimulator.manualTests.SimulationsTests.testSystemCollapse" />
+      <option name="SETTINGS_FILE" value="" />
+      <option name="CUSTOM_SETTINGS" value="false" />
+      <option name="USE_OPTIONS" value="false" />
+      <option name="OPTIONS" value="" />
+      <method v="2" />
+    </configuration>
     <configuration name="Final Project Program" type="Python.DjangoServer" factoryName="Django server">
       <module name="Final Project Program" />
       <option name="ENV_FILES" value="" />
@@ -174,6 +200,11 @@
       <option name="customRunCommand" value="" />
       <method v="2" />
     </configuration>
+    <recent_temporary>
+      <list>
+        <item itemvalue="Django tests.Test: PlanetaryOrbitSimulator.manualTests.SimulationsTests.testSystemCollapse" />
+      </list>
+    </recent_temporary>
   </component>
   <component name="SharedIndexes">
     <attachedChunks>
@@ -193,31 +224,9 @@
       <workItem from="1795527874169" duration="3591000" />
       <workItem from="1795532497904" duration="4003000" />
       <workItem from="1795701221560" duration="9385000" />
-      <workItem from="1796114942943" duration="17353000" />
-    </task>
-    <task id="LOCAL-00032" summary="Squared the generated simulation image.">
-      <option name="closed" value="true" />
-      <created>1785399229663</created>
-      <option name="number" value="00032" />
-      <option name="presentableId" value="LOCAL-00032" />
-      <option name="project" value="LOCAL" />
-      <updated>1785399229663</updated>
-    </task>
-    <task id="LOCAL-00033" summary="Got AJAX partially working.">
-      <option name="closed" value="true" />
-      <created>1785832242989</created>
-      <option name="number" value="00033" />
-      <option name="presentableId" value="LOCAL-00033" />
-      <option name="project" value="LOCAL" />
-      <updated>1785832242989</updated>
-    </task>
-    <task id="LOCAL-00034" summary="AJAX implementation of running the simulation fully implemented.">
-      <option name="closed" value="true" />
-      <created>1785849907541</created>
-      <option name="number" value="00034" />
-      <option name="presentableId" value="LOCAL-00034" />
-      <option name="project" value="LOCAL" />
-      <updated>1785849907541</updated>
+      <workItem from="1796114942943" duration="19614000" />
+      <workItem from="1796287941824" duration="1268000" />
+      <workItem from="1796290579008" duration="6461000" />
     </task>
     <task id="LOCAL-00035" summary="AJAX for switching focused body added.">
       <option name="closed" value="true" />
@@ -587,7 +596,31 @@
       <option name="project" value="LOCAL" />
       <updated>1796144269020</updated>
     </task>
-    <option name="localTasksCounter" value="81" />
+    <task id="LOCAL-00081" summary="Improved handling of the focusBody changing via the UI.">
+      <option name="closed" value="true" />
+      <created>1796145536060</created>
+      <option name="number" value="00081" />
+      <option name="presentableId" value="LOCAL-00081" />
+      <option name="project" value="LOCAL" />
+      <updated>1796145536060</updated>
+    </task>
+    <task id="LOCAL-00082" summary="Added scroll zoom to image.">
+      <option name="closed" value="true" />
+      <created>1796147134650</created>
+      <option name="number" value="00082" />
+      <option name="presentableId" value="LOCAL-00082" />
+      <option name="project" value="LOCAL" />
+      <updated>1796147134650</updated>
+    </task>
+    <task id="LOCAL-00083" summary="Expanded scroll zoom to the other pages.">
+      <option name="closed" value="true" />
+      <created>1796298013403</created>
+      <option name="number" value="00083" />
+      <option name="presentableId" value="LOCAL-00083" />
+      <option name="project" value="LOCAL" />
+      <updated>1796298013403</updated>
+    </task>
+    <option name="localTasksCounter" value="84" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -605,9 +638,6 @@
     </option>
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="Re-enabled Debug to allow bug fixing." />
-    <MESSAGE value="Corrected spelling mistake in run page." />
-    <MESSAGE value="Test commit." />
     <MESSAGE value="Added planetary collision handling." />
     <MESSAGE value="Added and optimised request collision handling." />
     <MESSAGE value="Fixed bug where the end of the path lags behind the body." />
@@ -630,6 +660,12 @@
     <MESSAGE value="Added function that zeroes net momentum when creating a new simulation." />
     <MESSAGE value="Locked the experimental templates to admin users only." />
     <MESSAGE value="Changed the behaviour of pressing the Load Existing Systems button when no simulations are stored - now loads greyed out version of page." />
-    <option name="LAST_COMMIT_MESSAGE" value="Changed the behaviour of pressing the Load Existing Systems button when no simulations are stored - now loads greyed out version of page." />
+    <MESSAGE value="Improved handling of the focusBody changing via the UI." />
+    <MESSAGE value="Added scroll zoom to image." />
+    <MESSAGE value="Expanded scroll zoom to the other pages." />
+    <option name="LAST_COMMIT_MESSAGE" value="Expanded scroll zoom to the other pages." />
+  </component>
+  <component name="com.intellij.coverage.CoverageDataManagerImpl">
+    <SUITE FILE_PATH="coverage/Final_Project_Program_Code_2$Test__PlanetaryOrbitSimulator_manualTests_SimulationsTests_testSystemCollapse.coverage" NAME="Test: PlanetaryOrbitSimulator.manualTests.SimulationsTests.testSystemCollapse Coverage Results" MODIFIED="1796293072321" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="" />
   </component>
 </project>

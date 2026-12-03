@@ -1,4 +1,5 @@
 import copy
+import math
 
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.decorators import login_required
@@ -92,6 +93,10 @@ def _imageCacheKey(user):
     return f"sim_image:{user.pk}"
 
 
+def _imageSizeCacheKey(user):
+    return f"sim_image_size:{user.pk}"
+
+
 def _engineCacheKey(user):
     return f"sim_engine:{user.pk}"
 
@@ -123,7 +128,10 @@ def _getCachedEngine(user):
 def _renderAndCacheGraph(request, engine):
     bgStyle, axisStyle = _getStylePreferences(request)
     pngBytes = engine.renderGraphBytes(bgStyle, axisStyle)
-    cache.set(_imageCacheKey(request.user), pngBytes, timeout=3600)
+    cache.set_many({
+        _imageCacheKey(request.user): pngBytes,
+        _imageSizeCacheKey(request.user): engine.simulationSize,
+    }, timeout=3600)
     return pngBytes
 
 
@@ -198,10 +206,17 @@ def _getDisplayMetrics(sim):
     }
 
 
+def _getZoomViewerContext(request, engine):
+    bgStyle, _ = _getStylePreferences(request)
+    return {
+        "simulationSize": engine.simulationSize,
+        "graphBackground": {"black": "black", "white": "white", "none": "transparent"}.get(bgStyle, "black"),
+    }
+
+
 def _buildSimulationForm(simulationName, engine):
     initial = {
         "simulationName": simulationName,
-        "simulationSize": engine.simulationSize,
         "simulationTimePerUpdate": (engine.ticksPerPageUpdate * engine.secondsPerSimulationTick) / SECONDS_PER_DAY,
     }
     return SimulationNameForm(None, initial=initial)
@@ -224,14 +239,21 @@ def homePage(request):
 
 @login_required(login_url="/login/")
 def simulationImage(request):
-    pngBytes = cache.get(_imageCacheKey(request.user))
+    imageKey = _imageCacheKey(request.user)
+    sizeKey = _imageSizeCacheKey(request.user)
+    cached = cache.get_many([imageKey, sizeKey])
+    pngBytes = cached.get(imageKey)
+    renderedSize = cached.get(sizeKey)
     if pngBytes is None:
         engine = _getActiveEngine(request)
         if engine is None:
             return HttpResponse(status=404)
         pngBytes = _renderAndCacheGraph(request, engine)
+        renderedSize = engine.simulationSize
     response = HttpResponse(pngBytes, content_type="image/png")
     response["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    if renderedSize is not None:
+        response["X-Simulation-Size"] = repr(float(renderedSize))
     return response
 
 
@@ -329,6 +351,8 @@ def createPage(request, templateIndex=0):
     _saveSessionState(request, engine, saveToDb=False, drawGraph=True, historyDirty=True)
 
     return render(request, "NewSystemPage.html", {
+        **_getDisplayMetrics(engine),
+        **_getZoomViewerContext(request, engine),
         "templatesList": availableTemplates,
         "templateIndex": templateIndex,
         "form": form,
@@ -346,6 +370,7 @@ def loadingPage(request, saveIndex=0):
             _engineCacheKey(request.user),
             _historyCacheKey(request.user),
             _imageCacheKey(request.user),
+            _imageSizeCacheKey(request.user),
         ])
         infoForm = SimulationNameForm()
         for field in infoForm.fields.values():
@@ -379,6 +404,7 @@ def loadingPage(request, saveIndex=0):
         "name": selectedSimulation.name,
         "infoForm": infoForm,
         **_getDisplayMetrics(engine),
+        **_getZoomViewerContext(request, engine),
     })
 
 
@@ -426,6 +452,7 @@ def editSimulationPage(request, selectedBody=0):
 
     return render(request, "editSystemPage.html", {
         **_getDisplayMetrics(engine),
+        **_getZoomViewerContext(request, engine),
         "selectedBody": selectedBody,
         "nextBody": min(selectedBody + 1, numBodies),
         "lastBody": max(selectedBody - 1, 0),
@@ -454,6 +481,7 @@ def runSimulation(request, dontRunSimulation=0):
 
     return render(request, "RunSimulationPage.html", {
         **_getDisplayMetrics(engine),
+        **_getZoomViewerContext(request, engine),
         "isSimulationInReverse": isReverse,
         "simulationName": engine.simulationName,
         "focusBody": engine.focusBody,
@@ -539,6 +567,47 @@ def changeSimulationFocus(request):
 
 @login_required(login_url="/login/")
 @require_POST
+def changeSimulationSize(request):
+    engine = _getActiveEngine(request)
+    if engine is None:
+        return JsonResponse({"error": "No active simulation"}, status=400)
+
+    rawSize = request.POST.get("simulationSize")
+    try:
+        newSize = float(rawSize)
+    except (TypeError, ValueError):
+        return JsonResponse({
+            "error": "Invalid view window size",
+            "simulationSize": engine.simulationSize,
+            **_getDisplayMetrics(engine),
+        }, status=400)
+
+    if not math.isfinite(newSize) or newSize < 1e-6 or newSize > 1e9:
+        return JsonResponse({
+            "error": "Invalid view window size",
+            "simulationSize": engine.simulationSize,
+            **_getDisplayMetrics(engine),
+        }, status=400)
+
+    engine.simulationSize = newSize
+    _saveSessionState(
+        request,
+        engine,
+        saveToDb=False,
+        drawGraph=True,
+        historyDirty=False,
+    )
+    metrics = _getDisplayMetrics(engine)
+
+    return JsonResponse({
+        "simulationSize": engine.simulationSize,
+        "simulationSizeAU": metrics["simulationSizeAU"],
+        "simulationSizeKM": metrics["simulationSizeKM"],
+    })
+
+
+@login_required(login_url="/login/")
+@require_POST
 def processRunForm(request, isCreating=0):
     engine = _getActiveEngine(request)
     if engine is None:
@@ -551,8 +620,6 @@ def processRunForm(request, isCreating=0):
     cleaned = runForm.cleaned_data
     if cleaned.get("simulationName"):
         engine.simulationName = cleaned["simulationName"]
-    if cleaned.get("simulationSize") is not None:
-        engine.simulationSize = cleaned["simulationSize"]
     if cleaned.get("simulationTimePerUpdate") is not None and engine.secondsPerSimulationTick > 0:
         adjustedSeconds = round(cleaned["simulationTimePerUpdate"] * SECONDS_PER_DAY)
         engine.ticksPerPageUpdate = max(1, round(adjustedSeconds / engine.secondsPerSimulationTick))
@@ -561,7 +628,7 @@ def processRunForm(request, isCreating=0):
         request,
         engine,
         saveToDb=(isCreating == 0),
-        drawGraph=True,
+        drawGraph=False,
         historyDirty=False,
         metadataOnlyDb=True,
     )
@@ -570,8 +637,6 @@ def processRunForm(request, isCreating=0):
     return JsonResponse({
         "simulationName": engine.simulationName,
         "daysPerTick": metrics["daysPerTick"],
-        "simulationSizeAU": metrics["simulationSizeAU"],
-        "simulationSizeKM": metrics["simulationSizeKM"],
     })
 
 

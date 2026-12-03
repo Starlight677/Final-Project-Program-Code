@@ -28,6 +28,7 @@ urlpatterns = [
     path('edit/<int:selectedBody>/', views.editSimulationPage, name='edit'),
     path('editForm/<int:selectedBody>/', views.processEditForm, name='edit_form'),
     path('focus/', views.changeSimulationFocus, name='focus'),
+    path('zoom/', views.changeSimulationSize, name='zoom'),
     path('update/', views.updateSimulationImage, name='update'),
     path('update/<int:reverseSimulation>/', views.updateSimulationImage, name='update_direction'),
     path('save/', views.saveSimulation, name='save'),
