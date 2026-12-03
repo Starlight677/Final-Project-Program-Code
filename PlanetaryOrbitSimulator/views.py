@@ -217,7 +217,6 @@ def _getZoomViewerContext(request, engine):
 def _buildSimulationForm(simulationName, engine):
     initial = {
         "simulationName": simulationName,
-        "simulationSize": engine.simulationSize,
         "simulationTimePerUpdate": (engine.ticksPerPageUpdate * engine.secondsPerSimulationTick) / SECONDS_PER_DAY,
     }
     return SimulationNameForm(None, initial=initial)
@@ -352,6 +351,7 @@ def createPage(request, templateIndex=0):
     _saveSessionState(request, engine, saveToDb=False, drawGraph=True, historyDirty=True)
 
     return render(request, "NewSystemPage.html", {
+        **_getDisplayMetrics(engine),
         **_getZoomViewerContext(request, engine),
         "templatesList": availableTemplates,
         "templateIndex": templateIndex,
@@ -620,8 +620,6 @@ def processRunForm(request, isCreating=0):
     cleaned = runForm.cleaned_data
     if cleaned.get("simulationName"):
         engine.simulationName = cleaned["simulationName"]
-    if cleaned.get("simulationSize") is not None:
-        engine.simulationSize = cleaned["simulationSize"]
     if cleaned.get("simulationTimePerUpdate") is not None and engine.secondsPerSimulationTick > 0:
         adjustedSeconds = round(cleaned["simulationTimePerUpdate"] * SECONDS_PER_DAY)
         engine.ticksPerPageUpdate = max(1, round(adjustedSeconds / engine.secondsPerSimulationTick))
@@ -630,7 +628,7 @@ def processRunForm(request, isCreating=0):
         request,
         engine,
         saveToDb=(isCreating == 0),
-        drawGraph=True,
+        drawGraph=False,
         historyDirty=False,
         metadataOnlyDb=True,
     )
@@ -639,9 +637,6 @@ def processRunForm(request, isCreating=0):
     return JsonResponse({
         "simulationName": engine.simulationName,
         "daysPerTick": metrics["daysPerTick"],
-        "simulationSize": engine.simulationSize,
-        "simulationSizeAU": metrics["simulationSizeAU"],
-        "simulationSizeKM": metrics["simulationSizeKM"],
     })
 
 

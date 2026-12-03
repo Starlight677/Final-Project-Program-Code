@@ -41,8 +41,9 @@
         {% endif %}
         {% csrf_token %}
         {{ infoForm }}
-        <p>Simulation Days Elapsed: {% if hasSimulations %}{{ daysElapsed }}{% else %}&mdash;{% endif %}</p>
         <input type="submit" value="Confirm Changes"{% if not hasSimulations %} disabled aria-disabled="true"{% endif %}>
+        <p id="displaySizeBox">Simulation Display Size: {% if hasSimulations %}{{ simulationSizeKM }}km / {{ simulationSizeAU }}AU{% else %}&mdash;{% endif %}</p>
+        <p>Simulation Days Elapsed: {% if hasSimulations %}{{ daysElapsed }}{% else %}&mdash;{% endif %}</p>
     </form>
 
     <div class="action-bar">
@@ -75,7 +76,7 @@
         if (data.simulationName) {
             $(".choice-item.selected").text(data.simulationName);
         }
-    });
+    }, { refreshImage: false });
 </script>
 {% endif %}
 {% endblock %}

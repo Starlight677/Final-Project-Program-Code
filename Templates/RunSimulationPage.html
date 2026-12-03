@@ -215,14 +215,7 @@
             headers: { "X-CSRFToken": getCsrfToken() },
             data: formData,
             success: (data) => {
-                if (data.simulationSize !== undefined) {
-                    simZoom.syncServerSize(data.simulationSize);
-                }
-                simZoom.refreshImage();
                 $("#nameBox").text("Simulation Name: " + data.simulationName);
-                if (!simZoom.isZoomPending()) {
-                    $("#displaySizeBox").text("Simulation Display Size: " + data.simulationSizeKM + "km / " + data.simulationSizeAU + "AU");
-                }
                 $("#daysPerTickBox").text("Days Per Simulation Tick: " + data.daysPerTick);
             },
             error: (xhr) => alert(xhr.responseJSON?.error || "Error in updating form.")

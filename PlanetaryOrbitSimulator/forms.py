@@ -6,10 +6,9 @@ from django.core.exceptions import ValidationError
 
 
 class SimulationNameForm(forms.Form):
-    """Form for configuring simulation metadata and viewport size."""
+    """Form for configuring simulation metadata and update step size."""
 
     simulationName = forms.CharField(label="Simulation Save Name", max_length=100, required=False)
-    simulationSize = forms.FloatField(label="View Window Size (AU)", required=False, min_value=1e-6)
     simulationTimePerUpdate = forms.FloatField(label="Days per Simulation Update", required=False, min_value=1e-4)
 
 

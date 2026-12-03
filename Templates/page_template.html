@@ -657,10 +657,6 @@
                     const auText = roundedAU !== null ? roundedAU : Number(sizeAU.toFixed(3));
                     displayBox.textContent = "Simulation Display Size: " + kmText + "km / " + auText + "AU";
                 }
-                const sizeInput = document.getElementById("id_simulationSize");
-                if (sizeInput && document.activeElement !== sizeInput) {
-                    sizeInput.value = Number(sizeAU.toPrecision(6));
-                }
             }
 
             async function refreshImage() {
@@ -808,17 +804,6 @@
 
             const controller = {
                 refreshImage,
-                syncServerSize(newSize) {
-                    const parsed = Number(newSize);
-                    if (!Number.isFinite(parsed) || parsed <= 0) return;
-                    latestServerSize = parsed;
-                    if (!zoomQueued && !zoomDirty) {
-                        targetSize = parsed;
-                    }
-                },
-                isZoomPending() {
-                    return zoomQueued || zoomDirty;
-                },
                 resetQueueState() {
                     zoomQueued = false;
                     zoomDirty = false;
@@ -829,7 +814,8 @@
             return controller;
         }
 
-        function bindAjaxForm(formSelector, url, onSuccess) {
+        function bindAjaxForm(formSelector, url, onSuccess, options = {}) {
+            const shouldRefreshImage = options.refreshImage !== false;
             $(formSelector).on("submit", function(event) {
                 event.preventDefault();
                 const formData = $(this).serialize();
@@ -841,13 +827,12 @@
                         headers: { "X-CSRFToken": getCsrfToken() },
                         data: formData,
                         success: function(data) {
-                            if (activeSimZoom) {
-                                if (data.simulationSize !== undefined) {
-                                    activeSimZoom.syncServerSize(data.simulationSize);
+                            if (shouldRefreshImage) {
+                                if (activeSimZoom) {
+                                    activeSimZoom.refreshImage();
+                                } else {
+                                    refreshSimImage();
                                 }
-                                activeSimZoom.refreshImage();
-                            } else {
-                                refreshSimImage();
                             }
                             if (onSuccess) onSuccess(data);
                         },

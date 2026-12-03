@@ -455,12 +455,12 @@ class ViewAndSecurityTests(TestCase):
             resp = self.client.get(url)
             self.assertEqual(resp.status_code, 405, f"Expected 405 for GET {url}")
 
-    def test_run_form_rejects_non_positive_size_and_time(self):
+    def test_run_form_rejects_invalid_time_per_update(self):
         self.client.get("/create/0/")
         for payload in (
-            {"simulationSize": -1, "simulationTimePerUpdate": 5},
-            {"simulationSize": 0, "simulationTimePerUpdate": 5},
-            {"simulationSize": 2, "simulationTimePerUpdate": -1},
+            {"simulationTimePerUpdate": -1},
+            {"simulationTimePerUpdate": 0},
+            {"simulationTimePerUpdate": 1e-5},
         ):
             resp = self.client.post("/runForm/", payload)
             self.assertEqual(resp.status_code, 400)
@@ -761,6 +761,7 @@ class ViewAndSecurityTests(TestCase):
             '<button type="button" class="nav-btn" disabled aria-disabled="true">',
         )
         self.assertContains(load_resp, "Return to Main Menu")
+        self.assertContains(load_resp, "Simulation Display Size: &mdash;")
         self.assertNotContains(load_resp, 'src="/sim-image/"')
         self.assertNotContains(load_resp, 'id="simImageFrame"')
         self.assertNotContains(load_resp, 'initSimZoom({')
@@ -794,6 +795,12 @@ class ViewAndSecurityTests(TestCase):
         )
         self.assertContains(populated_load, 'src="/sim-image/"')
         self.assertContains(populated_load, 'bindAjaxForm("#infoForm"')
+        load_metrics = sim_views._getDisplayMetrics(sim_views._getCachedEngine(self.user))
+        self.assertContains(populated_load, 'id="displaySizeBox"')
+        self.assertContains(
+            populated_load,
+            f"Simulation Display Size: {load_metrics['simulationSizeKM']}km / {load_metrics['simulationSizeAU']}AU",
+        )
 
     def test_focus_endpoint_and_run_page_immediate_focus_controls(self):
         self.client.get("/create/0/")
@@ -852,8 +859,14 @@ class ViewAndSecurityTests(TestCase):
         # /create/ renders zoom viewer and /zoom/ stays cache-only without creating a DB row
         create_resp = self.client.get("/create/0/")
         self.assertEqual(create_resp.status_code, 200)
-        for token in ('id="simImageFrame"', 'id="simZoomViewport"', 'id="simZoomCanvas"', 'background-color: black;', 'initSimZoom({'):
+        create_metrics = sim_views._getDisplayMetrics(sim_views._getCachedEngine(self.user))
+        expected_create_size = (
+            f"Simulation Display Size: {create_metrics['simulationSizeKM']}km / {create_metrics['simulationSizeAU']}AU"
+        )
+        for token in ('id="simImageFrame"', 'id="simZoomViewport"', 'id="simZoomCanvas"', 'background-color: black;', 'initSimZoom({', 'id="displaySizeBox"', expected_create_size):
             self.assertContains(create_resp, token)
+        for removed in ('id_simulationSize', 'name="simulationSize"', 'View Window Size'):
+            self.assertNotContains(create_resp, removed)
         create_zoom = self.client.post("/zoom/", {"simulationSize": 1.25})
         self.assertEqual(create_zoom.status_code, 200)
         self.assertEqual(sim_views._getCachedEngine(self.user).simulationSize, 1.25)
@@ -867,10 +880,15 @@ class ViewAndSecurityTests(TestCase):
         for page_url in ("/run/1/", "/load/", "/edit/0/"):
             page_resp = self.client.get(page_url)
             self.assertEqual(page_resp.status_code, 200)
-            for token in ('id="simImageFrame"', 'id="simZoomViewport"', 'id="simZoomCanvas"', 'background-color: black;', 'initSimZoom({'):
+            page_metrics = sim_views._getDisplayMetrics(sim_views._getCachedEngine(self.user))
+            expected_page_size = (
+                f"Simulation Display Size: {page_metrics['simulationSizeKM']}km / {page_metrics['simulationSizeAU']}AU"
+            )
+            for token in ('id="simImageFrame"', 'id="simZoomViewport"', 'id="simZoomCanvas"', 'background-color: black;', 'initSimZoom({', 'id="displaySizeBox"', expected_page_size):
                 self.assertContains(page_resp, token)
-            if page_url == "/edit/0/":
-                self.assertContains(page_resp, 'id="displaySizeBox"')
+            if page_url in ("/run/1/", "/load/"):
+                for removed in ('id_simulationSize', 'name="simulationSize"', 'View Window Size'):
+                    self.assertNotContains(page_resp, removed)
 
         # Transparent Background style renders transparent zoom viewport background across all four pages
         self.client.post("/settings/", {"styleIndex": 2})
@@ -951,10 +969,18 @@ class ViewAndSecurityTests(TestCase):
         self.assertEqual(min_resp.status_code, 200)
         self.assertEqual(min_resp.json()["simulationSize"], 1e-6)
 
-        # /runForm/ includes raw simulationSize in JSON response
-        form_resp = self.client.post("/runForm/", {"simulationSize": 2.25})
+        # /runForm/ ignores simulationSize, excludes size fields from JSON, and does not re-render cached image
+        image_key = sim_views._imageCacheKey(self.user)
+        cache.set(image_key, b"sentinel-image", timeout=3600)
+        form_resp = self.client.post("/runForm/", {"simulationName": "Zoom Safe", "simulationSize": 2.25})
         self.assertEqual(form_resp.status_code, 200)
-        self.assertEqual(form_resp.json()["simulationSize"], 2.25)
+        form_payload = form_resp.json()
+        self.assertEqual(form_payload["simulationName"], "Zoom Safe")
+        self.assertIn("daysPerTick", form_payload)
+        for key in ("simulationSize", "simulationSizeAU", "simulationSizeKM"):
+            self.assertNotIn(key, form_payload)
+        self.assertEqual(sim_views._getCachedEngine(self.user).simulationSize, 1e-6)
+        self.assertEqual(cache.get(image_key), b"sentinel-image")
 
         # POST /zoom/ with no active simulation returns 400
         cache.delete_many([
@@ -1392,6 +1418,7 @@ class PlanFixesRegressionTests(TestCase):
         self.client.post("/save/")
         sim.refresh_from_db()
         original_body_points = sim.bodyPoints
+        original_size = sim.simulationSize
 
         # Put a marker on cached history; metadata-only ops must not overwrite sim_history
         history_key = sim_views._historyCacheKey(user)
@@ -1415,10 +1442,12 @@ class PlanFixesRegressionTests(TestCase):
         self.assertEqual(getattr(cache.get(history_key), "_marker", None), "untouched")
         self.assertNotIn("simulationEngine", self.client.session)
 
-        # DB metadata updated without rewriting bodyPoints
+        # DB metadata updated without rewriting bodyPoints or mutating simulationSize
         sim.refresh_from_db()
         self.assertEqual(sim.name, "Renamed Sim")
-        self.assertEqual(sim.simulationSize, 4.5)
+        self.assertEqual(sim.simulationSize, original_size)
+        expected_ticks = max(1, round(round(5 * SECONDS_PER_DAY) / sim.secondsPerSimulationTick))
+        self.assertEqual(sim.ticksPerPageUpdate, expected_ticks)
         self.assertEqual(sim.bodyPoints, original_body_points)
 
     def test_history_validation_legacy_v2_and_malformed_inputs(self):

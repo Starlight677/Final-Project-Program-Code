@@ -4,15 +4,13 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="d071fc40-22ed-46e2-977b-dded7baf679a" name="Changes" comment="Added scroll zoom to image.">
-      <change afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/manualTests.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+    <list default="true" id="d071fc40-22ed-46e2-977b-dded7baf679a" name="Changes" comment="Expanded scroll zoom to the other pages.">
+      <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/forms.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/forms.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/tests.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/tests.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/PlanetaryOrbitSimulator/views.py" beforeDir="false" afterPath="$PROJECT_DIR$/PlanetaryOrbitSimulator/views.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/Templates/LoadSystemPage.html" beforeDir="false" afterPath="$PROJECT_DIR$/Templates/LoadSystemPage.html" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/Templates/NewSystemPage.html" beforeDir="false" afterPath="$PROJECT_DIR$/Templates/NewSystemPage.html" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/Templates/RunSimulationPage.html" beforeDir="false" afterPath="$PROJECT_DIR$/Templates/RunSimulationPage.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Templates/editSystemPage.html" beforeDir="false" afterPath="$PROJECT_DIR$/Templates/editSystemPage.html" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/Templates/page_template.html" beforeDir="false" afterPath="$PROJECT_DIR$/Templates/page_template.html" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -50,61 +48,61 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0445016236973956" />
-      <entry key="MS500" value="1.5922670514268937" />
-      <entry key="S2" value="2.6677340645031027" />
-      <entry key="S5" value="3.358637355062588" />
-      <entry key="S10" value="3.9744962127167325" />
-      <entry key="S30" value="7.0036891554635625" />
-      <entry key="S60" value="12.062095007129082" />
-      <entry key="M2" value="21.94673759385623" />
-      <entry key="M5" value="43.36116729243313" />
-      <entry key="M10" value="66.83201205199202" />
-      <entry key="M15" value="84.30954892141446" />
-      <entry key="M30" value="123.26692365154939" />
-      <entry key="H1" value="174.0890517749325" />
-      <entry key="H2" value="247.43754917444193" />
-      <entry key="H4" value="360.4966511341221" />
-      <entry key="D1" value="624.936997935668" />
-      <entry key="W1" value="705.9313320538695" />
+      <entry key="MS100" value="1.077036430642452" />
+      <entry key="MS500" value="2.4011718232164454" />
+      <entry key="S2" value="6.623488376792945" />
+      <entry key="S5" value="10.516648638088004" />
+      <entry key="S10" value="12.80644952161048" />
+      <entry key="S30" value="14.81141245199571" />
+      <entry key="S60" value="15.388407013944384" />
+      <entry key="M2" value="15.689730576990442" />
+      <entry key="M5" value="15.875194329309405" />
+      <entry key="M10" value="16.13897786680852" />
+      <entry key="M15" value="17.71918734025603" />
+      <entry key="M30" value="33.794541429011964" />
+      <entry key="H1" value="82.17264255805384" />
+      <entry key="H2" value="168.55926933778485" />
+      <entry key="H4" value="299.06825920221337" />
+      <entry key="D1" value="616.253795013727" />
+      <entry key="W1" value="717.8790436956346" />
     </decayedCancelled>
     <decayedSelected>
-      <entry key="MS100" value="9.30583531765013E-165" />
-      <entry key="MS500" value="1.562251939618326E-33" />
-      <entry key="S2" value="6.2869175980241316E-9" />
-      <entry key="S5" value="5.240528742155536E-4" />
-      <entry key="S10" value="0.022892201165822187" />
-      <entry key="S30" value="0.283984752839284" />
-      <entry key="S60" value="0.542140740432031" />
-      <entry key="M2" value="0.8675430439102894" />
-      <entry key="M5" value="1.6359011490282698" />
-      <entry key="M10" value="2.374780790852864" />
-      <entry key="M15" value="2.7715728057189484" />
-      <entry key="M30" value="3.2953414840985538" />
-      <entry key="H1" value="3.6207849429467838" />
-      <entry key="H2" value="3.8030377770768635" />
-      <entry key="H4" value="3.8995938505667507" />
-      <entry key="D1" value="3.9829905813989512" />
-      <entry key="W1" value="3.9975632440057063" />
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="0.0" />
+      <entry key="S2" value="0.0" />
+      <entry key="S5" value="2.0044369466886818E-306" />
+      <entry key="S10" value="1.4157813908553078E-153" />
+      <entry key="S30" value="1.123046931009049E-51" />
+      <entry key="S60" value="3.4092863964043896E-26" />
+      <entry key="M2" value="2.1755383952765292E-13" />
+      <entry key="M5" value="1.4909646464630365E-5" />
+      <entry key="M10" value="0.007169331655426038" />
+      <entry key="M15" value="0.0578934886490053" />
+      <entry key="M30" value="0.4762688089386062" />
+      <entry key="H1" value="1.3765075187890987" />
+      <entry key="H2" value="2.3448689081056555" />
+      <entry key="H4" value="3.062057496344208" />
+      <entry key="D1" value="3.8256767666985096" />
+      <entry key="W1" value="3.974616211432434" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="1.0092210529598993" />
-      <entry key="MS500" value="1.581950517846976" />
-      <entry key="S2" value="2.6631433605113735" />
-      <entry key="S5" value="3.3542437263073666" />
-      <entry key="S10" value="3.9762004529756236" />
-      <entry key="S30" value="7.220897393019995" />
-      <entry key="S60" value="12.529791318236207" />
-      <entry key="M2" value="22.746462342318278" />
-      <entry key="M5" value="44.94947479878969" />
-      <entry key="M10" value="69.17580788983155" />
-      <entry key="M15" value="87.05821293036998" />
-      <entry key="M30" value="126.54940480833737" />
-      <entry key="H1" value="177.70293502495159" />
-      <entry key="H2" value="251.23690254570013" />
-      <entry key="H4" value="364.3942435835936" />
-      <entry key="D1" value="628.9195956346279" />
-      <entry key="W1" value="709.9288366125281" />
+      <entry key="MS100" value="1.053842935007304" />
+      <entry key="MS500" value="2.3875120501654417" />
+      <entry key="S2" value="6.613748218429639" />
+      <entry key="S5" value="10.510453841692936" />
+      <entry key="S10" value="12.802657066552184" />
+      <entry key="S30" value="14.809941927620942" />
+      <entry key="S60" value="15.387641783642144" />
+      <entry key="M2" value="15.689340114020832" />
+      <entry key="M5" value="15.87505068897584" />
+      <entry key="M10" value="16.14597427261623" />
+      <entry key="M15" value="17.77654930733572" />
+      <entry key="M30" value="34.26892502762707" />
+      <entry key="H1" value="83.54651299604998" />
+      <entry key="H2" value="170.90185988244522" />
+      <entry key="H4" value="302.1287418281802" />
+      <entry key="D1" value="620.0790938618918" />
+      <entry key="W1" value="721.8536014795103" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -228,15 +226,7 @@
       <workItem from="1795701221560" duration="9385000" />
       <workItem from="1796114942943" duration="19614000" />
       <workItem from="1796287941824" duration="1268000" />
-      <workItem from="1796290579008" duration="6049000" />
-    </task>
-    <task id="LOCAL-00034" summary="AJAX implementation of running the simulation fully implemented.">
-      <option name="closed" value="true" />
-      <created>1785849907541</created>
-      <option name="number" value="00034" />
-      <option name="presentableId" value="LOCAL-00034" />
-      <option name="project" value="LOCAL" />
-      <updated>1785849907541</updated>
+      <workItem from="1796290579008" duration="6461000" />
     </task>
     <task id="LOCAL-00035" summary="AJAX for switching focused body added.">
       <option name="closed" value="true" />
@@ -622,7 +612,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796147134650</updated>
     </task>
-    <option name="localTasksCounter" value="83" />
+    <task id="LOCAL-00083" summary="Expanded scroll zoom to the other pages.">
+      <option name="closed" value="true" />
+      <created>1796298013403</created>
+      <option name="number" value="00083" />
+      <option name="presentableId" value="LOCAL-00083" />
+      <option name="project" value="LOCAL" />
+      <updated>1796298013403</updated>
+    </task>
+    <option name="localTasksCounter" value="84" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -640,7 +638,6 @@
     </option>
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="Test commit." />
     <MESSAGE value="Added planetary collision handling." />
     <MESSAGE value="Added and optimised request collision handling." />
     <MESSAGE value="Fixed bug where the end of the path lags behind the body." />
@@ -665,7 +662,8 @@
     <MESSAGE value="Changed the behaviour of pressing the Load Existing Systems button when no simulations are stored - now loads greyed out version of page." />
     <MESSAGE value="Improved handling of the focusBody changing via the UI." />
     <MESSAGE value="Added scroll zoom to image." />
-    <option name="LAST_COMMIT_MESSAGE" value="Added scroll zoom to image." />
+    <MESSAGE value="Expanded scroll zoom to the other pages." />
+    <option name="LAST_COMMIT_MESSAGE" value="Expanded scroll zoom to the other pages." />
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/Final_Project_Program_Code_2$Test__PlanetaryOrbitSimulator_manualTests_SimulationsTests_testSystemCollapse.coverage" NAME="Test: PlanetaryOrbitSimulator.manualTests.SimulationsTests.testSystemCollapse Coverage Results" MODIFIED="1796293072321" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="" />

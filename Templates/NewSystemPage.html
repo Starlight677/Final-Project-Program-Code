@@ -26,6 +26,7 @@
         {% csrf_token %}
         {{ form }}
         <input type="submit" value="Confirm Changes">
+        <p id="displaySizeBox">Simulation Display Size: {{ simulationSizeKM }}km / {{ simulationSizeAU }}AU</p>
     </form>
 
     <div class="action-bar">
@@ -47,6 +48,6 @@
 {% block extra_scripts %}
 <script>
     initSimZoom({ initialSize: Number("{{ simulationSize|stringformat:'r' }}") });
-    bindAjaxForm("#submitForm", "/runForm/1/");
+    bindAjaxForm("#submitForm", "/runForm/1/", null, { refreshImage: false });
 </script>
 {% endblock %}
